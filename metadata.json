@@ -1,0 +1,6 @@
+{
+  "name": "Relife med",
+  "description": "سامانه نوآورانه تجهیزات پزشکی، ربات‌های توانبخشی، آتل‌های پیشرفته و زخم‌تراپی Relife med",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

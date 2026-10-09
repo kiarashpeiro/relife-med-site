@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Vazirmatn', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: #F8FAFC;
+    color: #212121;
+  }
+}
+
+.font-brand {
+  font-family: 'Kanit', sans-serif;
+}
+
+.font-serif-brand {
+  font-family: 'Kanit', sans-serif;
+}
+
+.font-editorial {
+  font-family: 'Montserrat', sans-serif;
+}
+
+.font-sans-brand {
+  font-family: 'Montserrat', system-ui, sans-serif;
+}
+
+.font-fa {
+  font-family: 'Vazirmatn', system-ui, sans-serif;
+}
+
+/* Custom Clinical Tech Scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #F1F5F9;
+}
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
+
