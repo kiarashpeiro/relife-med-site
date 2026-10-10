@@ -1,5 +1,6 @@
 node_modules/
 server/data/
+*.tar.gz
 build/
 dist/
 coverage/
