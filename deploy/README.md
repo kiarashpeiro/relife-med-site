@@ -43,5 +43,14 @@ The Cloudflare token needs `Zone → DNS → Edit` on relifemedic.com.
 Keep the Cloudflare DNS records **DNS only (grey cloud)**: Cloudflare's edge servers are abroad
 and cannot reach this server, so enabling the proxy causes error 522.
 
+## Extra domains (redirect to relifemedic.com)
+`relifemedic.org` (and www) redirects to `https://relifemedic.com`. To add or renew one:
+```bash
+DOMAINS=relifemedic.org,www.relifemedic.org CF_TOKEN_FILE=... OUT_DIR=. node issue-cert.mjs
+scp -P 9011 fullchain.pem privkey.pem ../deploy/add-redirect-domain.sh root@SERVER:/tmp/
+ssh -p 9011 root@SERVER "bash /tmp/add-redirect-domain.sh relifemedic.org"
+```
+Its certificate also lasts 90 days (current one expires around 2027-01-08).
+
 ## Backup
 Copy `/var/lib/relife/db.json`.
