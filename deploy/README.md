@@ -26,11 +26,22 @@ systemctl restart relife
 ```
 
 ## HTTPS
-After the domain's A record points to the server:
+The server cannot reach Let's Encrypt (outbound internet is blocked, and it is not reachable
+from abroad), so certbot does not work there. The certificate is issued from a local machine
+with a DNS-01 challenge through the Cloudflare API, then uploaded.
+
+Certificates last 90 days. Renew before expiry (current one expires 2027-01-08):
 ```bash
-apt-get install -y certbot python3-certbot-nginx
-certbot --nginx -d relifemedic.com -d www.relifemedic.com --redirect -m you@example.com --agree-tos -n
+mkdir acme && cd acme && npm init -y && npm install acme-client@5
+cp ../deploy/issue-cert.mjs . && echo '{"type":"module"}' > package.json
+CF_TOKEN_FILE=/path/to/cf_token.txt OUT_DIR=. node issue-cert.mjs
+scp -P 9011 fullchain.pem privkey.pem ../deploy/nginx-ssl.sh root@SERVER:/tmp/
+ssh -p 9011 root@SERVER "bash /tmp/nginx-ssl.sh"
 ```
+The Cloudflare token needs `Zone → DNS → Edit` on relifemedic.com.
+
+Keep the Cloudflare DNS records **DNS only (grey cloud)**: Cloudflare's edge servers are abroad
+and cannot reach this server, so enabling the proxy causes error 522.
 
 ## Backup
 Copy `/var/lib/relife/db.json`.
