@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { api, setCsrf, ApiError } from '../utils/api';
 import {
   Product,
   InquiryItem,
@@ -10,18 +11,11 @@ import {
 } from '../types';
 import { PRODUCTS_DATA, COMPANY_INFO } from '../data/products';
 import {
-  hashAdminPassword,
-  verifyAdminPassword,
-  isLegacyPasswordHash,
   validatePasswordStrength,
   runComprehensivePenetrationTest,
   PentestTestResult,
   sanitizeUrl,
-  sanitizeLinkUrl,
-  clampText,
 } from '../utils/security';
-
-const ADMIN_SESSION_MS = 60 * 60 * 1000;
 
 export type { InventoryStats };
 
@@ -61,7 +55,7 @@ interface AppContextType {
 
   // Inquiries
   inquiries: InquiryItem[];
-  addInquiry: (inquiry: Omit<InquiryItem, 'id' | 'date' | 'trackingCode' | 'status'>) => string;
+  addInquiry: (inquiry: Omit<InquiryItem, 'id' | 'date' | 'trackingCode' | 'status'>) => Promise<string>;
   updateInquiryStatus: (id: string, status: InquiryItem['status']) => void;
   deleteInquiry: (id: string) => void;
 
@@ -120,54 +114,6 @@ export const DEFAULT_BRAND: BrandConfig = {
   },
 };
 
-const INITIAL_INQUIRIES: InquiryItem[] = [
-  {
-    id: 'inq-1',
-    trackingCode: 'RLM-782190',
-    fullName: 'دکتر علیرضا کاظمی',
-    organization: 'بیمارستان تخصصی ارتوپدی اختر',
-    phone: '09123456789',
-    email: 'dr.kazemi@akhtar-hospital.ir',
-    subject: 'درخواست پیش‌فاکتور ۱۰ دستگاه آتل بیو-آداپتیو',
-    message: 'جهت بخش توانبخشی پس از جراحی دست، نیاز به ۱۰ دستگاه مدل TECH-HND-01X با آموزش بالینی به پرسنل داریم.',
-    productCode: 'TECH-HND-01X',
-    productTitle: 'آتل بیو-آداپتیو دست',
-    quantity: 10,
-    date: '۱۴۰۴/۰۵/۲۲ - ۱۰:۳۰',
-    status: 'in_progress',
-    type: 'inquiry',
-  },
-  {
-    id: 'inq-2',
-    trackingCode: 'RLM-419820',
-    fullName: 'مهندس سارا مهدوی',
-    organization: 'کلینیک فیزیوتراپی توان‌گستر',
-    phone: '09129876543',
-    email: 'sara.mahdavi@tavangostar.com',
-    subject: 'استعلام ارتز کربن پا TECH-LEG-02Y',
-    message: 'لطفاً لیست قیمت همکار و نحوه سفارش کفی و ارتز کربن را برای ما ارسال فرمایید.',
-    productCode: 'TECH-LEG-02Y',
-    productTitle: 'ارتز فیبر کربن پا',
-    quantity: 4,
-    date: '۱۴۰۴/۰۵/۲۳ - ۱۶:۴۵',
-    status: 'new',
-    type: 'inquiry',
-  },
-  {
-    id: 'inq-3',
-    trackingCode: 'RLM-603112',
-    fullName: 'دکتر بهرام سرمدی',
-    organization: 'مرکز تحقیقات بیومکانیک علوم پزشکی',
-    phone: '02188997766',
-    email: 'b.sarmadi@med-research.ac.ir',
-    subject: 'همکاری پژوهشی در حوزه سنسور حرکتی TECH-SEN-05M',
-    message: 'مایل به بررسی دقت سنسورها در کارآزمایی بالینی بیماران سکته مغزی هستیم.',
-    date: '۱۴۰۴/۰۵/۲۱ - ۱۱:۱۵',
-    status: 'quoted',
-    type: 'contact',
-  },
-];
-
 const INITIAL_SECURITY_LOGS: SecurityAuditLog[] = [
   {
     id: 'sec-init-1',
@@ -220,14 +166,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   // Inquiries state
-  const [inquiries, setInquiriesState] = useState<InquiryItem[]>(() => {
-    try {
-      const saved = localStorage.getItem('relife_inquiries_data_v3');
-      return saved ? JSON.parse(saved) : INITIAL_INQUIRIES;
-    } catch {
-      return INITIAL_INQUIRIES;
-    }
-  });
+  const [inquiries, setInquiriesState] = useState<InquiryItem[]>([]);
 
   // Security Logs
   const [securityLogs, setSecurityLogs] = useState<SecurityAuditLog[]>(() => {
@@ -248,27 +187,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const clearToast = useCallback(() => setToastMessage(null), []);
 
   // Rate Limiting & Anti-Brute-Force state
-  const readLockState = (): { fails: number; until: number } => {
-    try {
-      const raw = JSON.parse(localStorage.getItem('relife_admin_lock') || '{}');
-      return {
-        fails: Number.isFinite(raw.fails) ? Math.max(0, raw.fails) : 0,
-        until: Number.isFinite(raw.until) ? raw.until : 0,
-      };
-    } catch {
-      return { fails: 0, until: 0 };
-    }
-  };
-  const writeLockState = (fails: number, until: number) => {
-    try {
-      localStorage.setItem('relife_admin_lock', JSON.stringify({ fails, until }));
-    } catch {}
-  };
-  const initialLock = readLockState();
-  const initialRemaining = Math.max(0, Math.ceil((initialLock.until - Date.now()) / 1000));
-  const [failedAttempts, setFailedAttempts] = useState<number>(initialLock.fails);
-  const [isRateLimited, setIsRateLimited] = useState<boolean>(initialRemaining > 0);
-  const [rateLimitCountdown, setRateLimitCountdown] = useState<number>(initialRemaining);
+  // Server is the source of truth for products & branding; admin edits are pushed back.
+  const serverLoadedRef = useRef(false);
+  useEffect(() => {
+    api<{ products: Product[] | null; brandConfig: BrandConfig | null }>('/site')
+      .then(data => {
+        if (Array.isArray(data.products)) setProductsState(data.products);
+        if (data.brandConfig && typeof data.brandConfig === 'object') {
+          setBrandConfigState({
+            ...DEFAULT_BRAND,
+            ...data.brandConfig,
+            colors: { ...DEFAULT_BRAND.colors, ...(data.brandConfig.colors || {}) },
+            announcement: { ...DEFAULT_BRAND.announcement, ...(data.brandConfig.announcement || {}) },
+          });
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        serverLoadedRef.current = true;
+      });
+  }, []);
+
+  const [failedAttempts, setFailedAttempts] = useState<number>(0);
+  const [isRateLimited, setIsRateLimited] = useState<boolean>(false);
+  const [rateLimitCountdown, setRateLimitCountdown] = useState<number>(0);
+  const lockUntilRef = useRef(0);
 
   // Last pentest result
   const [lastPentestResult, setLastPentestResult] = useState<{
@@ -307,12 +250,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [products]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem('relife_inquiries_data_v3', JSON.stringify(inquiries));
-    } catch (e) {
-      console.warn('LocalStorage error:', e);
-    }
-  }, [inquiries]);
+    if (!isAdminAuthenticated || !serverLoadedRef.current) return;
+    const t = setTimeout(() => {
+      api('/admin/products', { method: 'PUT', body: products }).catch(() =>
+        showToast('خطا در ذخیره محصولات روی سرور')
+      );
+    }, 800);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [products]);
+
+  useEffect(() => {
+    if (!isAdminAuthenticated || !serverLoadedRef.current) return;
+    const t = setTimeout(() => {
+      api('/admin/brand', { method: 'PUT', body: brandConfig }).catch(() =>
+        showToast('خطا در ذخیره تنظیمات برند روی سرور')
+      );
+    }, 800);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [brandConfig]);
 
   useEffect(() => {
     try {
@@ -326,7 +283,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     if (!isRateLimited) return;
     const timer = setInterval(() => {
-      const remaining = Math.max(0, Math.ceil((readLockState().until - Date.now()) / 1000));
+      const remaining = Math.max(0, Math.ceil((lockUntilRef.current - Date.now()) / 1000));
       setRateLimitCountdown(remaining);
       if (remaining <= 0) setIsRateLimited(false);
     }, 1000);
@@ -532,57 +489,47 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Inquiries
-  const addInquiry = (inquiryData: Omit<InquiryItem, 'id' | 'date' | 'trackingCode' | 'status'>): string => {
-    const trackingCode = `RLM-${Math.floor(100000 + Math.random() * 900000)}`;
-    const now = new Date();
-    const formattedDate = `${now.toLocaleDateString('fa-IR')} - ${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
-
-    const newInquiry: InquiryItem = {
-      ...inquiryData,
-      id: `inq-${Date.now()}`,
-      trackingCode,
-      date: formattedDate,
-      status: 'new',
-    };
-
-    setInquiriesState(prev => [newInquiry, ...prev]);
+  const addInquiry = async (inquiryData: Omit<InquiryItem, 'id' | 'date' | 'trackingCode' | 'status'>): Promise<string> => {
+    const { trackingCode } = await api<{ trackingCode: string }>('/inquiries', { method: 'POST', body: inquiryData });
     return trackingCode;
   };
 
   const updateInquiryStatus = (id: string, status: InquiryItem['status']) => {
-    setInquiriesState(prev => prev.map(inq => (inq.id === id ? { ...inq, status } : inq)));
-    showToast('وضعیت استعلام تغییر یافت');
+    api(`/admin/inquiries/${encodeURIComponent(id)}`, { method: 'PATCH', body: { status } })
+      .then(() => {
+        setInquiriesState(prev => prev.map(inq => (inq.id === id ? { ...inq, status } : inq)));
+        showToast('وضعیت استعلام تغییر یافت');
+      })
+      .catch(() => showToast('خطا در به‌روزرسانی وضعیت استعلام'));
   };
 
   const deleteInquiry = (id: string) => {
-    setInquiriesState(prev => prev.filter(inq => inq.id !== id));
-    showToast('استعلام با موفقیت حذف شد');
+    api(`/admin/inquiries/${encodeURIComponent(id)}`, { method: 'DELETE' })
+      .then(() => {
+        setInquiriesState(prev => prev.filter(inq => inq.id !== id));
+        showToast('استعلام با موفقیت حذف شد');
+      })
+      .catch(() => showToast('خطا در حذف استعلام'));
   };
 
-  // Security & Admin Authentication
-  const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => {
-    try {
-      const expiry = Number(sessionStorage.getItem('relife_admin_auth'));
-      return Number.isFinite(expiry) && expiry > Date.now() && !!localStorage.getItem('relife_admin_pwd_hash');
-    } catch {
-      return false;
-    }
-  });
+  // Security & Admin Authentication (server-side sessions via HttpOnly cookie)
+  const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(false);
 
-  // Expire the admin session after inactivity window
+  const loadInquiries = useCallback(() => {
+    api<InquiryItem[]>('/admin/inquiries')
+      .then(list => setInquiriesState(Array.isArray(list) ? list : []))
+      .catch(() => {});
+  }, []);
+
   useEffect(() => {
-    if (!isAdminAuthenticated) return;
-    const timer = setInterval(() => {
-      const expiry = Number(sessionStorage.getItem('relife_admin_auth'));
-      if (!Number.isFinite(expiry) || expiry <= Date.now()) {
-        setIsAdminAuthenticated(false);
-        try {
-          sessionStorage.removeItem('relife_admin_auth');
-        } catch {}
-      }
-    }, 30_000);
-    return () => clearInterval(timer);
-  }, [isAdminAuthenticated]);
+    api<{ authenticated: boolean; csrf: string | null }>('/admin/session')
+      .then(s => {
+        setCsrf(s.csrf);
+        setIsAdminAuthenticated(s.authenticated);
+        if (s.authenticated) loadInquiries();
+      })
+      .catch(() => {});
+  }, [loadInquiries]);
 
   const addSecurityLog = (logData: Omit<SecurityAuditLog, 'id' | 'timestamp'>) => {
     const now = new Date();
@@ -595,18 +542,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSecurityLogs(prev => [newLog, ...prev]);
   };
 
-  const triggerRateLimit = (fails: number) => {
-    // Lock grows with repeated failures: 30s, 60s, 120s ... capped at 15 minutes
-    const seconds = Math.min(900, 30 * 2 ** Math.max(0, Math.floor(fails / 5) - 1));
-    writeLockState(fails, Date.now() + seconds * 1000);
+  const startLockCountdown = (seconds: number) => {
+    lockUntilRef.current = Date.now() + seconds * 1000;
     setIsRateLimited(true);
     setRateLimitCountdown(seconds);
-    addSecurityLog({
-      type: 'rate_limit_triggered',
-      details: `قفل موقت ${seconds} ثانیه‌ای به دلیل تلاش‌های ناموفق پیاپی.`,
-      severity: 'high',
-      status: 'BLOCKED',
-    });
   };
 
   const loginAdmin = async (password: string): Promise<{ success: boolean; error?: string }> => {
@@ -616,88 +555,54 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         error: `به علت تلاش‌های ناموفق متوالی، ورود موقتاً مسدود است. لطفاً ${rateLimitCountdown} ثانیه شکیبا باشید.`,
       };
     }
-
-    let storedHash: string | null = null;
     try {
-      storedHash = localStorage.getItem('relife_admin_pwd_hash');
-    } catch {}
-
-    // First run: no default password exists; the first login sets a strong one.
-    if (!storedHash) {
-      const weakness = validatePasswordStrength(password);
-      if (weakness) {
-        return { success: false, error: `اولین ورود: یک کلمه عبور جدید تعیین کنید. ${weakness}` };
-      }
-      try {
-        localStorage.setItem('relife_admin_pwd_hash', await hashAdminPassword(password));
-      } catch {
-        return { success: false, error: 'خطا در ذخیره‌سازی کلمه عبور در مرورگر.' };
-      }
-      addSecurityLog({
-        type: 'password_changed',
-        details: 'کلمه عبور اولیه مدیر تعیین شد.',
-        severity: 'medium',
-        status: 'RESOLVED',
-      });
-    }
-
-    const isValid = storedHash ? await verifyAdminPassword(password, storedHash) : true;
-
-    if (isValid) {
-      if (storedHash && isLegacyPasswordHash(storedHash)) {
-        try {
-          localStorage.setItem('relife_admin_pwd_hash', await hashAdminPassword(password));
-        } catch {}
-      }
+      const res = await api<{ csrf: string }>('/admin/login', { method: 'POST', body: { password } });
+      setCsrf(res.csrf);
       setIsAdminAuthenticated(true);
       setFailedAttempts(0);
-      writeLockState(0, 0);
-      try {
-        sessionStorage.setItem('relife_admin_auth', String(Date.now() + ADMIN_SESSION_MS));
-      } catch {}
+      loadInquiries();
       addSecurityLog({
         type: 'auth_success',
-        details: 'ورود موفق به پنل مدیریت سیستم با احراز هویت رمزنگاری‌شده',
+        details: 'ورود موفق به پنل مدیریت (نشست سمت سرور)',
         severity: 'low',
         status: 'LOGGED',
       });
       showToast('ورود مدیر سیستم با موفقیت تایید شد');
       return { success: true };
-    } else {
-      const nextFail = readLockState().fails + 1;
-      setFailedAttempts(nextFail);
-      writeLockState(nextFail, readLockState().until);
-      addSecurityLog({
-        type: 'auth_failed',
-        details: `تلاش ناموفق برای ورود به پنل ادمین (کوشش ${nextFail} از ۵)`,
-        severity: nextFail >= 4 ? 'high' : 'medium',
-        status: 'BLOCKED',
-      });
-      if (nextFail % 5 === 0) {
-        triggerRateLimit(nextFail);
-        return {
-          success: false,
-          error: 'تعداد دفعات ورود اشتباه بیش از حد مجاز است. ورود موقتاً قفل گردید.',
-        };
+    } catch (err) {
+      const status = err instanceof ApiError ? err.status : 0;
+      const body = err instanceof ApiError ? err.body : null;
+      if (status === 409) {
+        return { success: false, error: 'رمز مدیر هنوز روی سرور تنظیم نشده است (دستور npm run set-password روی سرور).' };
       }
-      return {
-        success: false,
-        error: `کلمه عبور نادرست است. (تلاش ناموفق: ${nextFail % 5} از ۵)`,
-      };
+      if (status === 429) {
+        startLockCountdown(Number(body?.retryAfter) || 30);
+        return { success: false, error: 'تعداد دفعات ورود اشتباه بیش از حد مجاز است. ورود موقتاً قفل گردید.' };
+      }
+      if (status === 401) {
+        const fails = Number(body?.fails) || 0;
+        setFailedAttempts(fails);
+        addSecurityLog({
+          type: 'auth_failed',
+          details: 'تلاش ناموفق برای ورود به پنل ادمین',
+          severity: 'medium',
+          status: 'BLOCKED',
+        });
+        if (Number(body?.retryAfter) > 0) {
+          startLockCountdown(Number(body.retryAfter));
+          return { success: false, error: 'تعداد دفعات ورود اشتباه بیش از حد مجاز است. ورود موقتاً قفل گردید.' };
+        }
+        return { success: false, error: `کلمه عبور نادرست است. (تلاش ناموفق: ${fails} از ۵)` };
+      }
+      return { success: false, error: 'ارتباط با سرور برقرار نشد.' };
     }
   };
 
   const logoutAdmin = () => {
+    api('/admin/logout', { method: 'POST' }).catch(() => {});
+    setCsrf(null);
     setIsAdminAuthenticated(false);
-    try {
-      sessionStorage.removeItem('relife_admin_auth');
-    } catch {}
-    addSecurityLog({
-      type: 'auth_success',
-      details: 'خروج امن مدیر از نشست پنل مدیریت',
-      severity: 'low',
-      status: 'LOGGED',
-    });
+    setInquiriesState([]);
     showToast('از پنل مدیریت خارج شدید');
   };
 
@@ -705,37 +610,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     oldPass: string,
     newPass: string
   ): Promise<{ success: boolean; message: string }> => {
-    if (!isAdminAuthenticated) {
-      return { success: false, message: 'ابتدا وارد پنل مدیریت شوید.' };
-    }
-    let storedHash: string | null = null;
-    try {
-      storedHash = localStorage.getItem('relife_admin_pwd_hash');
-    } catch {}
-
-    if (!storedHash || !(await verifyAdminPassword(oldPass, storedHash))) {
-      return { success: false, message: 'کلمه عبور فعلی وارد شده نادرست است.' };
-    }
     const weakness = validatePasswordStrength(newPass);
-    if (weakness) {
-      return { success: false, message: weakness };
-    }
-
-    const newHashed = await hashAdminPassword(newPass);
+    if (weakness) return { success: false, message: weakness };
     try {
-      localStorage.setItem('relife_admin_pwd_hash', newHashed);
-      // Clean old plain password if exists
-      localStorage.removeItem('relife_admin_pwd');
+      const res = await api<{ csrf: string }>('/admin/password', {
+        method: 'POST',
+        body: { oldPassword: oldPass, newPassword: newPass },
+      });
+      setCsrf(res.csrf);
       addSecurityLog({
         type: 'password_changed',
-        details: 'کلمه عبور مدیر با موفقیت تغییر کرد و با الگوریتم SHA-256 ذخیره شد.',
+        details: 'کلمه عبور مدیر روی سرور تغییر کرد.',
         severity: 'medium',
         status: 'RESOLVED',
       });
       showToast('کلمه عبور پنل مدیریت با موفقیت به‌روزرسانی شد');
       return { success: true, message: 'کلمه عبور با موفقیت تغییر یافت.' };
-    } catch {
-      return { success: false, message: 'خطا در ذخیره‌سازی کلید رمز در حافظه مرورگر.' };
+    } catch (err) {
+      const body = err instanceof ApiError ? err.body : null;
+      if (body?.error === 'wrong_password') return { success: false, message: 'کلمه عبور فعلی وارد شده نادرست است.' };
+      if (body?.message) return { success: false, message: body.message };
+      return { success: false, message: 'خطا در تغییر کلمه عبور.' };
     }
   };
 

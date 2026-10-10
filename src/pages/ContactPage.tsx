@@ -18,25 +18,30 @@ export const ContactPage: React.FC = () => {
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
-    
-    const code = addInquiry({
-      fullName: formData.fullName,
-      organization: formData.organization,
-      phone: formData.phone,
-      email: formData.email,
-      message: `[موضوع: ${formData.subject}] ${formData.message}`,
-      type: 'contact',
-    });
+
+    let code: string;
+    try {
+      code = await addInquiry({
+        fullName: formData.fullName,
+        organization: formData.organization,
+        phone: formData.phone,
+        email: formData.email,
+        subject: formData.subject,
+        message: formData.message,
+        type: 'contact',
+      });
+    } catch {
+      setIsSubmitting(false);
+      alert('ارسال پیام ناموفق بود. لطفاً اطلاعات را بررسی کرده و دوباره تلاش کنید.');
+      return;
+    }
 
     setTrackingCode(code);
-
-    setTimeout(() => {
-      setIsSubmitting(false);
-      setIsSubmitted(true);
-    }, 400);
+    setIsSubmitting(false);
+    setIsSubmitted(true);
   };
 
   return (

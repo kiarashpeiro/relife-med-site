@@ -36,12 +36,14 @@ export const EnquireModal: React.FC<EnquireModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
-    
+
     const matchedProd = products.find(p => p.code === productCode);
-    const code = addInquiry({
+    let code: string;
+    try {
+      code = await addInquiry({
       fullName,
       organization,
       phone,
@@ -51,14 +53,16 @@ export const EnquireModal: React.FC<EnquireModalProps> = ({
       quantity: Number(quantity) || 1,
       message: message || `درخواست استعلام قیمت و پیش‌فاکتور برای ${matchedProd?.title || productCode}`,
       type: 'inquiry',
-    });
+      });
+    } catch {
+      setIsSubmitting(false);
+      alert('ارسال درخواست ناموفق بود. لطفاً اطلاعات را بررسی کرده و دوباره تلاش کنید.');
+      return;
+    }
 
     setTrackingCode(code);
-
-    setTimeout(() => {
-      setIsSubmitting(false);
-      setIsSubmitted(true);
-    }, 400);
+    setIsSubmitting(false);
+    setIsSubmitted(true);
   };
 
   const handleResetAndClose = () => {

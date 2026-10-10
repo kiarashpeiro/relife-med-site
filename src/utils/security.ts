@@ -200,15 +200,24 @@ export async function runComprehensivePenetrationTest(): Promise<{
     remediationFa: 'اعمال اعتبارسنجی سخت‌گیرانه روی کلیه منابع عکس‌ها و پیوندهای خارجی.',
   });
 
-  // Test 3: Server-side authentication (cannot exist in a static site)
+  // Test 3: Admin API rejects requests without a valid session
+  let apiProtected = false;
+  try {
+    const r = await fetch('/api/admin/inquiries', { credentials: 'omit' });
+    apiProtected = r.status === 401;
+  } catch {
+    apiProtected = false;
+  }
   results.push({
     name: 'Server-side Authentication',
     nameFa: 'احراز هویت سمت سرور',
     category: 'Access Control',
-    passed: false,
+    passed: apiProtected,
     severity: 'critical',
-    details: 'این سایت بک‌اند ندارد. ورود ادمین و محدودیت تلاش فقط در مرورگر اجرا می‌شود و با ابزار توسعه‌دهنده قابل دور زدن است. داده‌های پنل فقط روی همین مرورگر ذخیره می‌شوند.',
-    remediationFa: 'برای امنیت واقعی، احراز هویت و ذخیره داده را به یک بک‌اند (مثلاً Supabase یا Cloudflare Workers) منتقل کنید.',
+    details: apiProtected
+      ? 'API مدیریت بدون نشست معتبر (کوکی HttpOnly) درخواست‌ها را رد می‌کند.'
+      : 'API مدیریت در دسترس نیست یا بدون احراز هویت پاسخ می‌دهد.',
+    remediationFa: 'سرور بک‌اند را اجرا کنید و مطمئن شوید مسیرهای /api/admin محافظت شده‌اند.',
   });
 
   // Test 4: Pricing & Inventory Bounds Validation
@@ -244,10 +253,11 @@ export async function runComprehensivePenetrationTest(): Promise<{
     remediationFa: 'برای حفاظت کامل، سایت را پشت سرویسی منتشر کنید که هدر frame-ancestors را تنظیم کند.',
   });
 
-  // Test 6: Admin password configured
+  // Test 6: Admin password configured on the server
   let hasCustomPassword = false;
   try {
-    hasCustomPassword = !!localStorage.getItem('relife_admin_pwd_hash');
+    const r = await fetch('/api/admin/session');
+    hasCustomPassword = r.ok && (await r.json()).needsSetup === false;
   } catch {
     hasCustomPassword = false;
   }
