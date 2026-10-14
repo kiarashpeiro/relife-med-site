@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ShieldCheck, Award, FileText, LifeBuoy, X, Shield, Lock, Unlock } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { PrivacyPolicyContent } from './PrivacyNotice';
 import { PageTab } from '../types';
 
 interface FooterProps {
@@ -9,13 +10,21 @@ interface FooterProps {
 
 export const Footer: React.FC<FooterProps> = ({ onNavigateTab }) => {
   const [activeModal, setActiveModal] = useState<string | null>(null);
+
+  useEffect(() => {
+    const open = () => setActiveModal('privacy');
+    window.addEventListener('relife:open-privacy', open);
+    return () => window.removeEventListener('relife:open-privacy', open);
+  }, []);
   
   let brandName = 'Relife Med';
   let isAdminAuthenticated = false;
+  let phone = '+98 21 8877 6655';
   try {
     const app = useApp();
     brandName = app.brandConfig?.companyName || 'Relife Med';
     isAdminAuthenticated = app.isAdminAuthenticated;
+    phone = app.brandConfig?.phone || phone;
   } catch {}
 
   return (
@@ -67,7 +76,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigateTab }) => {
       {/* Info Popups for Footer Links */}
       {activeModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C1C1C]/60 backdrop-blur-xs animate-fade-in" dir="rtl">
-          <div className="w-full max-w-lg bg-[#FDFCF8] rounded-2xl p-6 shadow-2xl border border-[#DCD6CD] space-y-4">
+          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-[#FDFCF8] rounded-2xl p-6 shadow-2xl border border-[#DCD6CD] space-y-4">
             <div className="flex items-center justify-between border-b border-[#E8E3DA] pb-3">
               <h3 className="font-bold text-lg text-[#1C1C1C] flex items-center gap-2 font-fa">
                 {activeModal === 'iso' && <Award className="w-5 h-5 text-[#C19A6B]" />}
@@ -78,7 +87,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigateTab }) => {
                   {activeModal === 'iso' && 'گواهینامه‌های استاندارد ISO 13485'}
                   {activeModal === 'support' && 'پشتیبانی فنی و خدمات پس از فروش'}
                   {activeModal === 'terms' && 'قوانین و شرایط استفاده بالینی'}
-                  {activeModal === 'privacy' && 'حریم خصوصی داده‌های بیماران'}
+                  {activeModal === 'privacy' && 'سیاست حریم خصوصی'}
                 </span>
               </h3>
               <button
@@ -105,8 +114,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigateTab }) => {
               {activeModal === 'support' && (
                 <>
                   <p>تیم مهندسی پزشکی Relife Med در تمام روزهای هفته آماده ارائه پشتیبانی، کالیبراسیون و آموزش بالینی به مراکز درمانی است.</p>
-                  <p className="font-semibold text-[#1C1C1C]">تلفن پشتیبانی مستقیم: <span className="font-mono text-[#C19A6B]">021-88776655</span></p>
-                  <p className="font-semibold text-[#1C1C1C]">ایمیل: <span className="font-mono text-[#C19A6B]">support@relifemed.com</span></p>
+                  <p className="font-semibold text-[#1C1C1C]">تلفن پشتیبانی: <a href={`tel:${phone}`} dir="ltr" className="font-mono text-[#C19A6B]">{phone}</a></p>
                 </>
               )}
 
@@ -115,7 +123,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigateTab }) => {
               )}
 
               {activeModal === 'privacy' && (
-                <p>داده‌های مربوط به بیماران و مراکز درمانی در سامانه با بالاترین استانداردهای رمزنگاری ایمن ذخیره شده و صرفاً جهت بهبود پروتکل‌های توانبخشی مورد استفاده قرار می‌گیرند.</p>
+                <PrivacyPolicyContent phone={phone} />
               )}
             </div>
 

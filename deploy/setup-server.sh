@@ -52,7 +52,7 @@ server {
     listen [::]:80;
     server_name ${DOMAIN} www.${DOMAIN} _;
     server_tokens off;
-    client_max_body_size 6m;
+    client_max_body_size 9m;
 
     location / {
         proxy_pass http://127.0.0.1:3001;

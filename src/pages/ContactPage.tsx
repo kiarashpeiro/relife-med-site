@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { InteractiveMap } from '../components/InteractiveMap';
+import { FormPrivacyNotice } from '../components/PrivacyNotice';
 import { Mail, Phone, MapPin, Send, CheckCircle2, Building, User, FileText, Clock } from 'lucide-react';
 
 export const ContactPage: React.FC = () => {
@@ -98,23 +99,6 @@ export const ContactPage: React.FC = () => {
                       className="text-sm font-bold font-mono text-[#1C1C1C] hover:text-[#C19A6B] block text-right transition-colors"
                     >
                       {brandConfig.phone}
-                    </a>
-                  </div>
-                </div>
-
-                {/* Email */}
-                <div className="flex items-start gap-3.5">
-                  <div className="w-10 h-10 rounded-xl bg-[#F2ECE1] text-[#8C6239] flex items-center justify-center shrink-0 mt-0.5">
-                    <Mail className="w-5 h-5" />
-                  </div>
-                  <div className="space-y-1">
-                    <span className="text-xs text-[#8A857D] font-semibold block">ایمیل پشتیبانی</span>
-                    <a
-                      href={`mailto:${brandConfig.email}`}
-                      dir="ltr"
-                      className="text-sm font-bold font-mono text-[#1C1C1C] hover:text-[#C19A6B] block text-right transition-colors"
-                    >
-                      {brandConfig.email}
                     </a>
                   </div>
                 </div>
@@ -267,10 +251,13 @@ export const ContactPage: React.FC = () => {
                       required
                       value={formData.message}
                       onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                      placeholder="جزئیات درخواست خود را بنویسید..."
+                      maxLength={2000}
+                      placeholder="جزئیات درخواست خود را بنویسید (بدون اطلاعات پزشکی بیمار)..."
                       className="w-full px-4 py-3 bg-[#FDFCF8] border border-[#DCD6CD] rounded-xl text-sm text-[#1C1C1C] placeholder:text-[#8A857D] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary,#3F51B5)] focus:border-transparent transition-all resize-none"
                     />
                   </div>
+
+                  <FormPrivacyNotice />
 
                   {/* Submit Button */}
                   <div className="pt-2">

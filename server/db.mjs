@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 const DATA_DIR = process.env.DATA_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 
-const EMPTY = { adminPasswordHash: null, products: null, brandConfig: null, inquiries: [] };
+const EMPTY = { adminPasswordHash: null, products: null, brandConfig: null, inquiries: [], auditLog: [] };
+const AUDIT_MAX = 2000;
 
 let cache = null;
 
@@ -18,7 +19,44 @@ export function load() {
   } catch {
     cache = { ...EMPTY };
   }
+  if (!Array.isArray(cache.auditLog)) cache.auditLog = [];
+  if (!Array.isArray(cache.inquiries)) cache.inquiries = [];
+  // relifemed.com is not owned by the company: never publish mailboxes on it
+  if (cache.brandConfig) {
+    for (const k of ['email', 'salesEmail']) {
+      if (/@relifemed\.com$/i.test(cache.brandConfig[k] || '')) cache.brandConfig[k] = '';
+    }
+  }
   return cache;
+}
+
+// Append-only from the API's point of view: there is no endpoint that edits or deletes entries.
+export function audit(type, details, { severity = 'low', status = 'LOGGED', ip = null } = {}) {
+  const db = load();
+  db.auditLog.unshift({
+    id: `aud-${crypto.randomUUID()}`,
+    timestamp: new Date().toISOString(),
+    type,
+    details: String(details).slice(0, 500),
+    severity,
+    status,
+    ip,
+    source: 'server',
+  });
+  if (db.auditLog.length > AUDIT_MAX) db.auditLog.length = AUDIT_MAX;
+  save();
+}
+
+export function describeHash(stored) {
+  if (typeof stored !== 'string') return null;
+  const [kind, saltHex, hashHex] = stored.split('$');
+  if (kind !== 'scrypt' || !saltHex || !hashHex) return { algorithm: 'unknown', ok: false };
+  return {
+    algorithm: 'scrypt (N=16384, r=8, p=1)',
+    saltBits: saltHex.length * 4,
+    hashBits: hashHex.length * 4,
+    ok: saltHex.length >= 32 && hashHex.length >= 64,
+  };
 }
 
 // Atomic write: temp file + rename so a crash never leaves a half-written database

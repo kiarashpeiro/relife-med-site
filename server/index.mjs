@@ -2,7 +2,8 @@ import express from 'express';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { load, save, hashPassword, verifyPassword, passwordWeakness } from './db.mjs';
+import { load, save, hashPassword, verifyPassword, passwordWeakness, audit, describeHash } from './db.mjs';
+import { sanitizeProduct, sanitizeBrand, IMAGE_HOSTS } from './validate.mjs';
 import {
   COOKIE,
   createSession,
@@ -22,6 +23,23 @@ const HOST = process.env.HOST || '127.0.0.1';
 const STATIC_DIR = process.env.STATIC_DIR || path.join(__dirname, '..', 'dist');
 const IS_PROD = process.env.NODE_ENV === 'production';
 
+// Inquiries (personal data) are deleted automatically after this many days
+const RETENTION_DAYS = Number(process.env.INQUIRY_RETENTION_DAYS) || 365;
+
+function purgeOldInquiries() {
+  const db = load();
+  const cutoff = Date.now() - RETENTION_DAYS * 86400_000;
+  const before = db.inquiries.length;
+  db.inquiries = db.inquiries.filter(i => !(Date.parse(i.date) < cutoff));
+  const removed = before - db.inquiries.length;
+  if (removed) {
+    save();
+    audit('retention_purge', `${removed} inquiries older than ${RETENTION_DAYS} days deleted`);
+  }
+}
+purgeOldInquiries();
+setInterval(purgeOldInquiries, 6 * 3600_000).unref();
+
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 'loopback');
@@ -36,11 +54,13 @@ app.use((req, res, next) => {
     [
       "default-src 'self'",
       "script-src 'self'",
-      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-      "font-src 'self' https://fonts.gstatic.com",
-      "img-src 'self' data: https:",
-      "media-src 'self' https:",
-      "frame-src https://www.aparat.com https://www.youtube.com https://www.youtube-nocookie.com",
+      "style-src 'self'",
+      "font-src 'self' data:",
+      `img-src 'self' data: ${IMAGE_HOSTS.map(h => `https://${h}`).join(' ')}`,
+      "media-src 'self'",
+      "frame-src 'none'",
+      "worker-src 'none'",
+      "manifest-src 'self'",
       "connect-src 'self'",
       "object-src 'none'",
       "base-uri 'self'",
@@ -53,7 +73,14 @@ app.use((req, res, next) => {
 });
 
 const api = express.Router();
-api.use(express.json({ limit: '5mb' }));
+// Large bodies only for authenticated catalogue/brand saves (they may contain uploaded images)
+const smallJson = express.json({ limit: '16kb' });
+const largeJson = express.json({ limit: '8mb' });
+api.use((req, res, next) =>
+  (req.path === '/admin/products' || req.path === '/admin/brand') && getSession(req)
+    ? largeJson(req, res, next)
+    : smallJson(req, res, next)
+);
 
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
@@ -75,8 +102,10 @@ api.get('/site', (_req, res) => {
   res.json({ products: db.products, brandConfig: db.brandConfig });
 });
 
+const MAX_INQUIRIES = 5000;
 const inquiryLimiter = rateLimit({ windowMs: 10 * 60 * 1000, max: 5 });
-api.post('/inquiries', inquiryLimiter, (req, res) => {
+const inquiryGlobalLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 200, key: () => 'global' });
+api.post('/inquiries', inquiryLimiter, inquiryGlobalLimiter, (req, res) => {
   const b = req.body || {};
   const fullName = str(b.fullName, 100);
   const phone = str(b.phone, 20);
@@ -89,7 +118,11 @@ api.post('/inquiries', inquiryLimiter, (req, res) => {
     return res.status(400).json({ error: 'invalid_email' });
   }
   const db = load();
-  if (db.inquiries.length >= 5000) db.inquiries.length = 4999;
+  // Never drop stored inquiries to make room: a flood must not erase real customer requests
+  if (db.inquiries.length >= MAX_INQUIRIES) {
+    audit('inquiry_rejected', 'Inquiry storage full', { severity: 'high', status: 'BLOCKED', ip: req.ip });
+    return res.status(503).json({ error: 'storage_full' });
+  }
   const trackingCode = `RLM-${crypto.randomInt(100000, 1000000)}`;
   const qty = Number(b.quantity);
   db.inquiries.unshift({
@@ -131,9 +164,16 @@ api.post('/admin/login', (req, res) => {
   }
   if (!verifyPassword(password, db.adminPasswordHash)) {
     const fails = recordFailure(ip);
+    const lockedFor = lockRemaining(ip);
+    audit('auth_failed', lockedFor ? `Failed admin login; IP locked for ${lockedFor}s` : 'Failed admin login', {
+      severity: lockedFor ? 'high' : 'medium',
+      status: 'BLOCKED',
+      ip,
+    });
     return res.status(401).json({ error: 'invalid', fails: fails % 5, retryAfter: lockRemaining(ip) });
   }
   clearFailures(ip);
+  audit('auth_success', 'Admin logged in', { ip });
   const s = createSession();
   setSessionCookie(res, s.id, s.maxAge);
   res.json({ ok: true, csrf: s.csrf });
@@ -158,6 +198,7 @@ api.post('/admin/password', requireAdmin, (req, res) => {
   if (weakness) return res.status(400).json({ error: 'weak', message: weakness });
   db.adminPasswordHash = hashPassword(newPassword);
   save();
+  audit('password_changed', 'Admin password changed; all other sessions revoked', { severity: 'medium', status: 'RESOLVED', ip: req.ip });
   destroyAllSessions();
   const s = createSession();
   setSessionCookie(res, s.id, s.maxAge);
@@ -185,28 +226,48 @@ api.delete('/admin/inquiries/:id', requireAdmin, (req, res) => {
   db.inquiries = db.inquiries.filter(i => i.id !== req.params.id);
   if (db.inquiries.length === before) return res.status(404).json({ error: 'not_found' });
   save();
+  audit('inquiry_deleted', `Inquiry ${req.params.id.slice(0, 60)} deleted`, { ip: req.ip });
   res.json({ ok: true });
 });
 
-const isPlainObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
-
 api.put('/admin/products', requireAdmin, (req, res) => {
-  const products = req.body;
-  if (!Array.isArray(products) || products.length > 1000 || !products.every(isPlainObject)) {
+  if (!Array.isArray(req.body) || req.body.length > 1000) {
     return res.status(400).json({ error: 'invalid_products' });
   }
+  const products = req.body.map(sanitizeProduct);
+  if (products.some(p => !p)) return res.status(400).json({ error: 'invalid_products' });
   const db = load();
   db.products = products;
   save();
-  res.json({ ok: true });
+  res.json({ ok: true, products });
 });
 
 api.put('/admin/brand', requireAdmin, (req, res) => {
-  if (!isPlainObject(req.body)) return res.status(400).json({ error: 'invalid_brand' });
+  const brand = sanitizeBrand(req.body);
+  if (!brand) return res.status(400).json({ error: 'invalid_brand' });
   const db = load();
-  db.brandConfig = req.body;
+  db.brandConfig = brand;
   save();
-  res.json({ ok: true });
+  res.json({ ok: true, brandConfig: brand });
+});
+
+api.get('/admin/audit-log', requireAdmin, (_req, res) => {
+  res.json(load().auditLog.slice(0, 500));
+});
+
+// Checks run on the server against the real stored data (not a browser-side simulation)
+api.get('/admin/security-status', requireAdmin, (_req, res) => {
+  const db = load();
+  const hash = describeHash(db.adminPasswordHash);
+  res.json({
+    passwordStorage: hash,
+    passwordIsPlaintext: typeof db.adminPasswordHash === 'string' && !db.adminPasswordHash.startsWith('scrypt$'),
+    sessionCookie: { httpOnly: true, secure: IS_PROD, sameSite: 'strict' },
+    https: IS_PROD,
+    inquiryRetentionDays: RETENTION_DAYS,
+    inquiries: db.inquiries.length,
+    auditEntries: db.auditLog.length,
+  });
 });
 
 api.use((_req, res) => res.status(404).json({ error: 'not_found' }));

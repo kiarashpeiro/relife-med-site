@@ -68,7 +68,7 @@ interface AppContextType {
   isRateLimited: boolean;
   rateLimitCountdown: number;
   securityLogs: SecurityAuditLog[];
-  addSecurityLog: (log: Omit<SecurityAuditLog, 'id' | 'timestamp'>) => void;
+  addSecurityLog: (log?: unknown) => void;
   runPentestScan: () => Promise<{ summary: SecurityAuditSummary; results: PentestTestResult[] }>;
   lastPentestResult: { summary: SecurityAuditSummary; results: PentestTestResult[] } | null;
 
@@ -114,25 +114,6 @@ export const DEFAULT_BRAND: BrandConfig = {
   },
 };
 
-const INITIAL_SECURITY_LOGS: SecurityAuditLog[] = [
-  {
-    id: 'sec-init-1',
-    timestamp: 'امروز - ۱۰:۰۰:۱۵',
-    type: 'database_backup',
-    details: 'همگام‌سازی و راستی‌آزمایی یکپارچه پایگاه داده متمرکز محصولات و موجودی انبار',
-    severity: 'low',
-    status: 'RESOLVED',
-  },
-  {
-    id: 'sec-init-2',
-    timestamp: 'امروز - ۱۰:۰۱:۴۲',
-    type: 'pentest_simulated',
-    details: 'اجرای تست نفوذ دوره‌ای و تایید سلامت پروتکل‌های امنیتی (امتیاز ۱۰۰٪)',
-    severity: 'low',
-    status: 'LOGGED',
-  },
-];
-
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -168,15 +149,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Inquiries state
   const [inquiries, setInquiriesState] = useState<InquiryItem[]>([]);
 
-  // Security Logs
-  const [securityLogs, setSecurityLogs] = useState<SecurityAuditLog[]>(() => {
-    try {
-      const saved = localStorage.getItem('relife_security_logs_v3');
-      return saved ? JSON.parse(saved) : INITIAL_SECURITY_LOGS;
-    } catch {
-      return INITIAL_SECURITY_LOGS;
-    }
-  });
+  // Security audit log lives on the server (admin-only, not editable from the browser)
+  const [securityLogs, setSecurityLogs] = useState<SecurityAuditLog[]>([]);
 
   // Toast message
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -192,8 +166,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     api<{ products: Product[] | null; brandConfig: BrandConfig | null }>('/site')
       .then(data => {
-        if (Array.isArray(data.products)) setProductsState(data.products);
-        if (data.brandConfig && typeof data.brandConfig === 'object') {
+        // Server is authoritative: fall back to built-in defaults, not to a stale browser cache
+        setProductsState(Array.isArray(data.products) ? data.products : PRODUCTS_DATA);
+        if (!data.brandConfig || typeof data.brandConfig !== 'object') {
+          setBrandConfigState(DEFAULT_BRAND);
+        } else {
           setBrandConfigState({
             ...DEFAULT_BRAND,
             ...data.brandConfig,
@@ -273,11 +250,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     try {
-      localStorage.setItem('relife_security_logs_v3', JSON.stringify(securityLogs.slice(0, 50)));
-    } catch (e) {
-      console.warn('LocalStorage error:', e);
-    }
-  }, [securityLogs]);
+      localStorage.removeItem('relife_security_logs_v3');
+    } catch {}
+  }, []);
 
   // Rate limit timer countdown
   useEffect(() => {
@@ -521,25 +496,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       .catch(() => {});
   }, []);
 
+  const loadSecurityLogs = useCallback(() => {
+    api<SecurityAuditLog[]>('/admin/audit-log')
+      .then(list => setSecurityLogs(Array.isArray(list) ? list : []))
+      .catch(() => {});
+  }, []);
+
   useEffect(() => {
     api<{ authenticated: boolean; csrf: string | null }>('/admin/session')
       .then(s => {
         setCsrf(s.csrf);
         setIsAdminAuthenticated(s.authenticated);
-        if (s.authenticated) loadInquiries();
+        if (s.authenticated) {
+          loadInquiries();
+          loadSecurityLogs();
+        }
       })
       .catch(() => {});
-  }, [loadInquiries]);
+  }, [loadInquiries, loadSecurityLogs]);
 
-  const addSecurityLog = (logData: Omit<SecurityAuditLog, 'id' | 'timestamp'>) => {
-    const now = new Date();
-    const timeStr = `${now.toLocaleTimeString('fa-IR')}`;
-    const newLog: SecurityAuditLog = {
-      ...logData,
-      id: `sec-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
-      timestamp: timeStr,
-    };
-    setSecurityLogs(prev => [newLog, ...prev]);
+  // Events are recorded by the server itself; the browser only refreshes the view.
+  const addSecurityLog = (_logData?: unknown) => {
+    if (isAdminAuthenticated) loadSecurityLogs();
   };
 
   const startLockCountdown = (seconds: number) => {
@@ -561,6 +539,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setIsAdminAuthenticated(true);
       setFailedAttempts(0);
       loadInquiries();
+      loadSecurityLogs();
       addSecurityLog({
         type: 'auth_success',
         details: 'ورود موفق به پنل مدیریت (نشست سمت سرور)',
@@ -603,6 +582,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCsrf(null);
     setIsAdminAuthenticated(false);
     setInquiriesState([]);
+    setSecurityLogs([]);
     showToast('از پنل مدیریت خارج شدید');
   };
 
@@ -641,13 +621,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     outcome.summary.rateLimitRemainingSeconds = rateLimitCountdown;
 
     setLastPentestResult(outcome);
-    addSecurityLog({
-      type: 'pentest_simulated',
-      details: `اجرای شبیه‌سازی تست نفوذ: ${outcome.summary.testsPassed} از ${outcome.summary.totalTests} آزمایش با موفقیت پاس شد. رتبه امنیتی: ${outcome.summary.grade} (${outcome.summary.overallScore}٪)`,
-      severity: 'low',
-      status: 'RESOLVED',
-    });
-    showToast(`اسکن تست نفوذ تکمیل شد: رتبه ${outcome.summary.grade} (${outcome.summary.overallScore}٪)`);
+
     return outcome;
   };
 

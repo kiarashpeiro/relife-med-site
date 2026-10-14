@@ -148,7 +148,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigateTab, onOpenSpec 
               ورود به پورتال مدیریت مرکزی
             </h1>
             <p className="text-xs text-slate-500 leading-relaxed max-w-xs mx-auto">
-              دسترسی امن با هش رمزنگاری شده SHA-256 و محافظت خودکار در برابر حملات بروت‌فورس
+              ورود با نشست سمت سرور؛ پس از ۵ تلاش ناموفق، ورود موقتاً قفل می‌شود
             </p>
           </div>
 

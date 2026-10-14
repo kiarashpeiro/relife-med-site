@@ -36,8 +36,6 @@ export const AdminSecurityTab: React.FC = () => {
   } = useApp();
 
   const [isScanning, setIsScanning] = useState(false);
-  const [scanProgress, setScanProgress] = useState(0);
-  const [activeVectorIndex, setActiveVectorIndex] = useState(0);
 
   // Password change state
   const [oldPassword, setOldPassword] = useState('');
@@ -50,33 +48,14 @@ export const AdminSecurityTab: React.FC = () => {
   const [logFilter, setLogFilter] = useState<'all' | 'critical' | 'warning' | 'info'>('all');
   const [expandedTestIdx, setExpandedTestIdx] = useState<number | null>(null);
 
-  const vectors = [
-    'تست تزریق کدهای مخرب SQL در فیلترهای جستجو',
-    'ارزیابی آسیب‌پذیری تزریق اسکریپت در مرورگر (Cross-Site Scripting)',
-    'بررسی استحکام رمزنگاری پسورد و سالت اختصاصی SHA-256',
-    'شبیه‌سازی حملات دیکشنری و بروت‌فورس (Anti-Brute Force Rate Limiter)',
-    'اعتبارسنجی مقادیر مرزی مالی و پایگاه داده قیمت و موجودی کالا',
-    'آزمایش حفاظت در برابر کلیک‌جکینگ، ربایش توکن و نشت ارجاع‌دهنده',
-  ];
-
   const handleStartPentest = async () => {
     setIsScanning(true);
-    setScanProgress(10);
-    setActiveVectorIndex(0);
-
-    // Step-by-step progress simulation
-    for (let i = 1; i <= 5; i++) {
-      await new Promise((r) => setTimeout(r, 350));
-      setScanProgress((prev) => Math.min(prev + 18, 92));
-      setActiveVectorIndex(i);
-    }
-
-    const res = await runPentestScan();
-    setScanProgress(100);
-    setTimeout(() => {
+    try {
+      await runPentestScan();
+      showToast('بررسی‌های امنیتی پایان یافت.');
+    } finally {
       setIsScanning(false);
-      showToast('تست نفوذ و بررسی امنیتی جامع با موفقیت پایان یافت.');
-    }, 400);
+    }
   };
 
   const handlePasswordSubmit = async (e: React.FormEvent) => {
@@ -87,8 +66,8 @@ export const AdminSecurityTab: React.FC = () => {
       setPasswordFeedback({ type: 'error', text: 'رمز عبور جدید با تکرار آن یکسان نیست.' });
       return;
     }
-    if (newPassword.length < 6) {
-      setPasswordFeedback({ type: 'error', text: 'کلمه عبور جدید باید حداقل حاوی ۶ کاراکتر باشد.' });
+    if (newPassword.length < 10) {
+      setPasswordFeedback({ type: 'error', text: 'کلمه عبور جدید باید حداقل ۱۰ کاراکتر باشد.' });
       return;
     }
 
@@ -117,12 +96,12 @@ export const AdminSecurityTab: React.FC = () => {
   const currentSummary = lastPentestResult?.summary || {
     overallScore: 0,
     grade: 'F',
-    hashAlgorithm: 'PBKDF2-SHA256 (client-side)',
+    hashAlgorithm: 'scrypt (server)',
     failedAttemptsCount: failedAttempts,
     isRateLimited: isRateLimited,
     rateLimitRemainingSeconds: rateLimitCountdown,
-    testsPassed: 6,
-    totalTests: 6,
+    testsPassed: 0,
+    totalTests: 0,
   };
 
   const currentResults = lastPentestResult?.results || [];
@@ -137,10 +116,10 @@ export const AdminSecurityTab: React.FC = () => {
           </div>
           <div>
             <h2 className="text-xl font-extrabold text-slate-900">
-              مرکز پایش امنیت سایبری و تست نفوذ (Penetration Testing)
+              بررسی‌های امنیتی خودکار
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              ارزیابی پیوسته لایه‌های دفاعی، بررسی تزریق کد، احراز هویت بدون نقص و سد محافظتی حملات بروت‌فورس
+              چند بررسی خودکار روی سرور و مرورگر. این بررسی‌ها جایگزین تست نفوذ مستقل نیستند.
             </p>
           </div>
         </div>
@@ -151,42 +130,16 @@ export const AdminSecurityTab: React.FC = () => {
           className="w-full md:w-auto px-6 py-3 bg-[var(--color-primary,#3F51B5)] hover:bg-[#303F9F] active:scale-98 text-white rounded-xl text-sm font-bold shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
         >
           <RefreshCw className={`w-4 h-4 ${isScanning ? 'animate-spin' : ''}`} />
-          <span>{isScanning ? 'در حال اجرای تست نفوذ...' : 'اجرای تست نفوذ زنده و اسکن جامع'}</span>
+          <span>{isScanning ? 'در حال بررسی...' : 'اجرای بررسی‌های امنیتی'}</span>
         </button>
       </div>
-
-      {/* Progress Box if Scanning */}
-      {isScanning && (
-        <div className="bg-slate-900 text-white rounded-2xl p-6 border border-slate-800 shadow-xl space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-cyan-400 font-mono text-sm font-bold">
-              <Terminal className="w-4 h-4 animate-pulse" />
-              <span>PENTEST_SUITE_RUNNING: {scanProgress}%</span>
-            </div>
-            <span className="text-xs text-slate-400 font-mono">ENCRYPTION: HARDENED</span>
-          </div>
-
-          {/* Progress Bar */}
-          <div className="w-full bg-slate-800 rounded-full h-3 overflow-hidden border border-slate-700">
-            <div
-              className="h-full bg-gradient-to-r from-indigo-500 via-cyan-400 to-emerald-400 transition-all duration-300 rounded-full"
-              style={{ width: `${scanProgress}%` }}
-            />
-          </div>
-
-          <div className="flex items-center gap-2 text-xs text-slate-300">
-            <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
-            <span>بردار حمله فعال: {vectors[activeVectorIndex]}</span>
-          </div>
-        </div>
-      )}
 
       {/* Security Overview Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Score Card */}
         <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex items-center justify-between">
           <div>
-            <span className="text-xs font-semibold text-slate-500 block">نمره استحکام امنیتی</span>
+            <span className="text-xs font-semibold text-slate-500 block">بررسی‌های پاس‌شده</span>
             <div className="flex items-baseline gap-2 mt-1">
               <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-mono">
                 {currentSummary.overallScore}%
@@ -204,12 +157,9 @@ export const AdminSecurityTab: React.FC = () => {
         {/* Cryptographic Hash */}
         <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex items-center justify-between">
           <div>
-            <span className="text-xs font-semibold text-slate-500 block">الگوریتم رمزنگاری کلمه عبور</span>
+            <span className="text-xs font-semibold text-slate-500 block">ذخیرهٔ رمز مدیر (سرور)</span>
             <div className="flex items-baseline gap-1.5 mt-1">
-              <span className="text-sm font-bold text-slate-800 font-mono">SHA-256 + Salt</span>
-              <span className="text-[10px] text-emerald-600 font-bold bg-emerald-50 px-1.5 py-0.5 rounded">
-                تضمین شده
-              </span>
+              <span className="text-sm font-bold text-slate-800 font-mono">scrypt + salt</span>
             </div>
           </div>
           <div className="w-12 h-12 rounded-xl bg-indigo-50 text-[var(--color-primary,#3F51B5)] flex items-center justify-center">
@@ -228,7 +178,7 @@ export const AdminSecurityTab: React.FC = () => {
                 </span>
               ) : (
                 <span className="text-sm font-bold text-emerald-700">
-                  سپر محافظ فعال (۰ خطر)
+                  فعال (قفل پس از ۵ تلاش ناموفق)
                 </span>
               )}
             </div>
@@ -241,12 +191,12 @@ export const AdminSecurityTab: React.FC = () => {
         {/* Tests Status */}
         <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex items-center justify-between">
           <div>
-            <span className="text-xs font-semibold text-slate-500 block">نتایج تست‌های نفوذ شبیه‌سازی</span>
+            <span className="text-xs font-semibold text-slate-500 block">نتایج بررسی‌ها</span>
             <div className="flex items-baseline gap-2 mt-1">
               <span className="text-xl font-extrabold text-slate-900">
                 {currentSummary.testsPassed} از {currentSummary.totalTests}
               </span>
-              <span className="text-xs text-slate-500 font-medium">آسیب‌پذیری خنثی شده</span>
+              <span className="text-xs text-slate-500 font-medium">بررسی پاس شد</span>
             </div>
           </div>
           <div className="w-12 h-12 rounded-xl bg-cyan-50 text-cyan-700 flex items-center justify-center">
@@ -262,14 +212,14 @@ export const AdminSecurityTab: React.FC = () => {
             <div>
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <Terminal className="w-4 h-4 text-[var(--color-primary,#3F51B5)]" />
-                <span>گزارش تفصیلی آزمون‌های نفوذ پذیری و شبیه‌سازی حملات</span>
+                <span>جزئیات بررسی‌ها</span>
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                تست خودکار بر روی لایه‌های ورودی، تزریق URL مخرب، اعتبارسنجی ارقام مالی و پایداری کلمات عبور
+                بررسی‌های «سرور» روی دادهٔ واقعی بک‌اند اجرا می‌شوند؛ بررسی‌های «محلی» فقط کد همین مرورگر را می‌سنجند.
               </p>
             </div>
-            <span className="px-3 py-1 bg-emerald-100 text-emerald-800 text-xs font-bold rounded-lg">
-              ۱۰۰٪ دفع موفق حملات
+            <span className="px-3 py-1 bg-slate-100 text-slate-700 text-xs font-bold rounded-lg">
+              {currentSummary.testsPassed} از {currentSummary.totalTests}
             </span>
           </div>
 
@@ -297,6 +247,13 @@ export const AdminSecurityTab: React.FC = () => {
                         <span className="text-xs text-slate-400 font-mono mr-2">[{t.name}]</span>
                         <span className="inline-block mr-2 px-2 py-0.5 bg-slate-100 text-slate-600 text-[11px] rounded-md font-medium">
                           {t.category}
+                        </span>
+                        <span
+                          className={`inline-block mr-2 px-2 py-0.5 text-[11px] rounded-md font-bold ${
+                            t.scope === 'server' ? 'bg-indigo-50 text-indigo-700' : 'bg-amber-50 text-amber-800'
+                          }`}
+                        >
+                          {t.scope === 'server' ? 'سرور' : 'محلی (فقط این مرورگر)'}
                         </span>
                       </div>
                     </div>
@@ -328,7 +285,7 @@ export const AdminSecurityTab: React.FC = () => {
                         <strong className="text-slate-900">شرح آزمون:</strong> {t.details}
                       </p>
                       <p className="text-emerald-800 leading-relaxed">
-                        <strong className="text-emerald-950">مکانیزم دفاعی اعمال شده:</strong> {t.remediationFa}
+                        <strong className="text-emerald-950">توضیح:</strong> {t.remediationFa}
                       </p>
                     </div>
                   )}
@@ -349,7 +306,7 @@ export const AdminSecurityTab: React.FC = () => {
             </div>
             <div>
               <h3 className="text-base font-bold text-slate-900">تغییر کلمه عبور مدیریت</h3>
-              <p className="text-xs text-slate-500">رمز جدید با سالت اختصاصی و هش بیتی ذخیره می‌گردد</p>
+              <p className="text-xs text-slate-500">رمز جدید روی سرور با scrypt و سالت تصادفی هش می‌شود</p>
             </div>
           </div>
 
@@ -389,7 +346,7 @@ export const AdminSecurityTab: React.FC = () => {
                 type="password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="حداقل ۶ کاراکتر با امنیت بالا"
+                placeholder="حداقل ۱۰ کاراکتر، ترکیب حروف و عدد"
                 className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:bg-white transition-all font-mono"
                 required
               />
@@ -413,7 +370,7 @@ export const AdminSecurityTab: React.FC = () => {
               className="w-full py-3 bg-[var(--color-primary,#3F51B5)] hover:bg-[#303F9F] active:scale-98 text-white rounded-xl font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               <Lock className="w-4 h-4" />
-              <span>{isChangingPassword ? 'در حال رمزنگاری و ثبت...' : 'به‌روزرسانی امن کلمه عبور'}</span>
+              <span>{isChangingPassword ? 'در حال ثبت...' : 'تغییر کلمه عبور'}</span>
             </button>
           </form>
         </div>
@@ -426,8 +383,8 @@ export const AdminSecurityTab: React.FC = () => {
                 <Activity className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-slate-900">وقایع‌نگاری امنیتی زنده (Audit Logs)</h3>
-                <p className="text-xs text-slate-500">ثبت وقایع احراز هویت، تست‌های نفوذ و رویدادهای سیستم</p>
+                <h3 className="text-base font-bold text-slate-900">گزارش رخدادهای امنیتی (سرور)</h3>
+                <p className="text-xs text-slate-500">رخدادها را خود سرور ثبت می‌کند و از مرورگر قابل ویرایش یا حذف نیستند.</p>
               </div>
             </div>
 
@@ -455,7 +412,7 @@ export const AdminSecurityTab: React.FC = () => {
                   logFilter === 'critical' ? 'bg-white text-rose-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                حملات مسدود
+                بحرانی
               </button>
             </div>
           </div>
@@ -478,22 +435,20 @@ export const AdminSecurityTab: React.FC = () => {
                         className={`px-2 py-0.5 rounded text-[10px] font-bold font-mono ${
                           log.severity === 'critical'
                             ? 'bg-rose-100 text-rose-800'
-                            : log.severity === 'high'
+                            : log.severity === 'high' || log.severity === 'medium'
                             ? 'bg-amber-100 text-amber-800'
                             : 'bg-emerald-100 text-emerald-800'
                         }`}
                       >
-                        {log.action.toUpperCase()}
+                        {log.type.toUpperCase()}
                       </span>
-                      <span className="font-bold text-slate-800">{log.message}</span>
+                      <span className="font-bold text-slate-800">{log.details}</span>
                     </div>
-                    {log.details && (
-                      <p className="text-[11px] text-slate-500 font-mono mr-1">{log.details}</p>
-                    )}
+                    {log.ip && <p className="text-[11px] text-slate-500 font-mono mr-1">IP: {log.ip}</p>}
                   </div>
 
                   <span className="text-[10px] text-slate-400 font-mono shrink-0">
-                    {new Date(log.timestamp).toLocaleTimeString('fa-IR')}
+                    {new Date(log.timestamp).toLocaleString('fa-IR')}
                   </span>
                 </div>
               ))

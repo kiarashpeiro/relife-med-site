@@ -1,4 +1,4 @@
-import { SecurityAuditLog, SecurityAuditSummary } from '../types';
+import { SecurityAuditSummary } from '../types';
 
 // Web Crypto SHA-256 implementation
 export async function sha256(message: string): Promise<string> {
@@ -140,13 +140,15 @@ export function clampText(value: unknown, max: number): string {
   return value.slice(0, max);
 }
 
-// Simulated Penetration Test Suite
+// Automated security checks (not a substitute for an independent penetration test)
 export interface PentestTestResult {
   name: string;
   nameFa: string;
   category: string;
   passed: boolean;
   severity: 'low' | 'medium' | 'high' | 'critical';
+  /** 'server' = verified against the live backend; 'local' = only exercises code in this browser */
+  scope: 'server' | 'local';
   details: string;
   remediationFa: string;
 }
@@ -157,7 +159,31 @@ export async function runComprehensivePenetrationTest(): Promise<{
 }> {
   const results: PentestTestResult[] = [];
 
-  // Test 1: Password Hash Validation
+  // Test 1a: the server's real stored admin password (checked by the backend, not simulated)
+  let status: any = null;
+  try {
+    const r = await fetch('/api/admin/security-status', { credentials: 'same-origin' });
+    if (r.ok) status = await r.json();
+  } catch {
+    status = null;
+  }
+  const storageOk = !!status?.passwordStorage?.ok && status.passwordIsPlaintext === false;
+  results.push({
+    name: 'Server password storage (backend check)',
+    scope: 'server',
+    nameFa: 'نحوهٔ ذخیرهٔ رمز واقعی مدیر روی سرور',
+    category: 'Authentication',
+    passed: storageOk,
+    severity: 'critical',
+    details: status
+      ? storageOk
+        ? `بک‌اند، رکورد واقعی رمز مدیر در پایگاه داده را بررسی کرد: الگوریتم ${status.passwordStorage.algorithm}، سالت تصادفی ${status.passwordStorage.saltBits} بیتی، خروجی ${status.passwordStorage.hashBits} بیتی. رمز به صورت متن ساده ذخیره نشده است.`
+        : 'رکورد رمز مدیر روی سرور قالب امن مورد انتظار (scrypt با سالت تصادفی) را ندارد.'
+      : 'پاسخ وضعیت امنیتی از سرور دریافت نشد؛ این آزمون فقط با نشست معتبر مدیر قابل اجراست.',
+    remediationFa: 'رمز با scrypt و سالت تصادفی ۱۲۸ بیتی در سرور هش می‌شود و مقایسه با زمان ثابت انجام می‌گیرد.',
+  });
+
+  // Test 1b: browser-side hash function only — says nothing about how real passwords are stored
   const samplePwd = 'test_admin_pwd_!@#';
   const hashed = await hashAdminPassword(samplePwd);
   const isHashProtected =
@@ -166,17 +192,16 @@ export async function runComprehensivePenetrationTest(): Promise<{
     (await verifyAdminPassword(samplePwd, hashed)) &&
     !(await verifyAdminPassword('wrong_pwd', hashed));
   results.push({
-    name: 'Password Cryptographic Storage',
-    nameFa: 'ذخیره‌سازی رمزنگاری شده کلمه عبور (SHA-256 + Salt)',
-    category: 'Authentication',
+    name: 'Browser-side hash function test',
+    scope: 'local',
+    nameFa: 'آزمون تابع هش سمت مرورگر (محلی)',
+    category: 'Local check',
     passed: isHashProtected,
-    severity: 'critical',
-    details: isHashProtected
-      ? 'رمزهای عبور با سالت اختصاصی و الگوریتم امن SHA-256 هش می‌شوند و در حافظه به صورت متن ساده ذخیره نمی‌شوند.'
-      : 'ضعف در هش کردن کلمه عبور شناسایی شد.',
-    remediationFa: 'پیاده‌سازی موفق هش امن با ترکیب سالت بیتی و جلوگیری از استخراج مستقیم رمز عبور.',
+    severity: 'low',
+    details:
+      'یک رمز آزمایشی ساختگی در همین مرورگر با PBKDF2 هش و بررسی شد. این آزمون فقط درستی تابع هش در مرورگر را نشان می‌دهد و دربارهٔ نحوهٔ ذخیرهٔ رمزهای واقعی روی سرور چیزی ثابت نمی‌کند.',
+    remediationFa: 'برای ذخیرهٔ واقعی رمز، به آزمون «نحوهٔ ذخیرهٔ رمز واقعی مدیر روی سرور» مراجعه کنید.',
   });
-
   // Test 2: XSS Injection in Image URLs
   const maliciousUrls = [
     'javascript:alert("XSS_EXPLOIT")',
@@ -190,6 +215,7 @@ export async function runComprehensivePenetrationTest(): Promise<{
   const xssBlocked = maliciousUrls.every(url => sanitizeUrl(url, '/safe.png') === '/safe.png');
   results.push({
     name: 'DOM XSS & Pseudo-Protocol Filter',
+    scope: 'local',
     nameFa: 'فیلتراسیون تزریق اسکریپت (XSS) و پروتکل‌های مخرب',
     category: 'Injection Protection',
     passed: xssBlocked,
@@ -210,6 +236,7 @@ export async function runComprehensivePenetrationTest(): Promise<{
   }
   results.push({
     name: 'Server-side Authentication',
+    scope: 'server',
     nameFa: 'احراز هویت سمت سرور',
     category: 'Access Control',
     passed: apiProtected,
@@ -220,39 +247,33 @@ export async function runComprehensivePenetrationTest(): Promise<{
     remediationFa: 'سرور بک‌اند را اجرا کنید و مطمئن شوید مسیرهای /api/admin محافظت شده‌اند.',
   });
 
-  // Test 4: Pricing & Inventory Bounds Validation
-  const testNegativePrice = -5000;
-  const testStock = -10;
-  const boundsChecked = Math.max(0, testNegativePrice) === 0 && Math.max(0, testStock) === 0;
-  results.push({
-    name: 'Financial & Inventory Boundary Sanitization',
-    nameFa: 'اعتبارسنجی محدوده داده‌های مالی و موجودی انبار',
-    category: 'Business Logic',
-    passed: boundsChecked,
-    severity: 'medium',
-    details: 'مقادیر قیمت و موجودی انبار اعتبارسنجی شده و از ثبت ارقام منفی، اعداد نامعتبر و دستکاری داده جلوگیری می‌شود.',
-    remediationFa: 'اعمال فیلترهای کنترلی جهت تضمین سلامت پایگاه داده قیمت‌ها و موجودی کالا.',
-  });
-
-  // Test 5: Framing — actually checked at runtime
-  let isFramed = false;
+  // Test 5: security headers actually sent by the server
+  let headers: Headers | null = null;
   try {
-    isFramed = typeof window !== 'undefined' && window.self !== window.top;
+    headers = (await fetch('/', { method: 'HEAD', cache: 'no-store' })).headers;
   } catch {
-    isFramed = true;
+    headers = null;
   }
+  const csp = headers?.get('content-security-policy') || '';
+  const headersOk =
+    !!headers &&
+    /frame-ancestors 'none'/.test(csp) &&
+    /script-src 'self'(;|$)/.test(csp) &&
+    !/unsafe-inline|unsafe-eval/.test(csp) &&
+    headers.get('x-frame-options') === 'DENY' &&
+    headers.get('x-content-type-options') === 'nosniff';
   results.push({
-    name: 'Clickjacking (frame detection)',
-    nameFa: 'بررسی اجرای سایت داخل فریم (کلیک‌جکینگ)',
+    name: 'Security headers (server response)',
+    scope: 'server',
+    nameFa: 'هدرهای امنیتی پاسخ سرور (CSP، ضد کلیک‌جکینگ)',
     category: 'Transport & Framing',
-    passed: !isFramed,
+    passed: headersOk,
     severity: 'medium',
-    details: isFramed
-      ? 'صفحه هم‌اکنون داخل یک iframe باز شده است.'
-      : 'صفحه داخل فریم اجرا نمی‌شود. توجه: GitHub Pages هدر X-Frame-Options ارسال نمی‌کند؛ این فقط بررسی سمت کلاینت است.',
-    remediationFa: 'برای حفاظت کامل، سایت را پشت سرویسی منتشر کنید که هدر frame-ancestors را تنظیم کند.',
+    details: headersOk
+      ? 'پاسخ واقعی سرور دارای CSP بدون unsafe-inline، frame-ancestors none، X-Frame-Options: DENY و nosniff است.'
+      : 'یک یا چند هدر امنیتی در پاسخ سرور وجود ندارد یا ضعیف است.',
+    remediationFa: 'هدرها در بک‌اند Express برای همهٔ پاسخ‌ها تنظیم می‌شوند.',
   });
-
   // Test 6: Admin password configured on the server
   let hasCustomPassword = false;
   try {
@@ -263,12 +284,13 @@ export async function runComprehensivePenetrationTest(): Promise<{
   }
   results.push({
     name: 'Admin password configured',
+    scope: 'server',
     nameFa: 'تنظیم کلمه عبور اختصاصی مدیر',
     category: 'Authentication',
     passed: hasCustomPassword,
     severity: 'high',
     details: hasCustomPassword
-      ? 'کلمه عبور اختصاصی برای این مرورگر تنظیم شده است.'
+      ? 'رمز مدیر روی سرور تنظیم شده است.'
       : 'هنوز کلمه عبور اختصاصی تنظیم نشده است.',
     remediationFa: 'یک کلمه عبور قوی (حداقل ۱۰ کاراکتر) تنظیم کنید.',
   });
@@ -280,7 +302,7 @@ export async function runComprehensivePenetrationTest(): Promise<{
   const summary: SecurityAuditSummary = {
     overallScore: score,
     grade: score >= 95 ? 'A+' : score >= 85 ? 'A' : score >= 70 ? 'B' : score >= 50 ? 'C' : 'F',
-    hashAlgorithm: 'PBKDF2-SHA256 (client-side)',
+    hashAlgorithm: 'scrypt (server)',
     failedAttemptsCount: 0,
     isRateLimited: false,
     rateLimitRemainingSeconds: 0,

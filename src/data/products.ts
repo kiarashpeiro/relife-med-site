@@ -725,8 +725,9 @@ export const COMPANY_INFO = {
   address: 'تهران، پردیس فناوری‌های نوین پزشکی، برج نوآوری ری‌لایف، طبقه ۴',
   addressEn: 'Tehran, Medical Tech Park, Relife Innovation Tower, 4th Fl.',
   phone: '+98 21 8877 6655',
-  email: 'info@relifemed.com',
-  salesEmail: 'sales@relifemed.com',
+  // No mailbox exists on the site's domain yet; leave empty until one is set up (admin can edit)
+  email: '',
+  salesEmail: '',
   workingHours: 'شنبه تا چهارشنبه ۸:۰۰ الی ۱۷:۰۰',
   copyright: '© 2026 Relife med. A medical technology company building high-tech robotics for rehabilitation.',
   // Brand Book Palette from Pomelli

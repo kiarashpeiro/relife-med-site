@@ -121,10 +121,12 @@ export interface BrandConfig {
 export interface SecurityAuditLog {
   id: string;
   timestamp: string;
-  type: 'auth_success' | 'auth_failed' | 'rate_limit_triggered' | 'xss_blocked' | 'password_changed' | 'database_backup' | 'pentest_simulated';
+  type: string;
   details: string;
-  severity: 'low' | 'medium' | 'high';
+  severity: 'low' | 'medium' | 'high' | 'critical';
   status: 'BLOCKED' | 'LOGGED' | 'RESOLVED';
+  ip?: string | null;
+  source?: 'server';
 }
 
 export interface SecurityAuditSummary {

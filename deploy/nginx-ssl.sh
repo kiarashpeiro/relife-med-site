@@ -42,7 +42,7 @@ server {
     listen [::]:443 ssl http2 default_server;
     server_name ${DOMAIN};
     server_tokens off;
-    client_max_body_size 6m;
+    client_max_body_size 9m;
 
     ssl_certificate ${SSL_DIR}/fullchain.pem;
     ssl_certificate_key ${SSL_DIR}/privkey.pem;

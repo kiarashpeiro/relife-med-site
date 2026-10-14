@@ -74,16 +74,24 @@ export function clearFailures(ip) {
 }
 
 // Generic fixed-window limiter for public endpoints
-export function rateLimit({ windowMs, max }) {
+export function rateLimit({ windowMs, max, key = req => req.ip }) {
   const hits = new Map();
+  setInterval(() => {
+    const now = Date.now();
+    for (const [k, h] of hits) if (h.reset < now) hits.delete(k);
+  }, Math.min(windowMs, 10 * 60 * 1000)).unref();
   return (req, res, next) => {
     const now = Date.now();
-    const h = hits.get(req.ip);
+    const k = key(req);
+    const h = hits.get(k);
     if (!h || h.reset < now) {
-      hits.set(req.ip, { count: 1, reset: now + windowMs });
+      hits.set(k, { count: 1, reset: now + windowMs });
       return next();
     }
-    if (++h.count > max) return res.status(429).json({ error: 'too_many_requests' });
+    if (++h.count > max) {
+      res.setHeader('Retry-After', Math.ceil((h.reset - now) / 1000));
+      return res.status(429).json({ error: 'too_many_requests' });
+    }
     next();
   };
 }

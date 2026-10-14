@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Product } from '../types';
 import { useApp } from '../context/AppContext';
+import { FormPrivacyNotice } from './PrivacyNotice';
 import { X, Send, CheckCircle2, Building, User, Mail, Phone, ShoppingBag, ShieldCheck } from 'lucide-react';
 
 interface EnquireModalProps {
@@ -219,10 +220,13 @@ export const EnquireModal: React.FC<EnquireModalProps> = ({
                   rows={3}
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
+                  maxLength={2000}
                   placeholder="نکات مربوط به سایزبندی، شرایط تحویل یا درخواست تست بالینی در مرکز..."
                   className="w-full px-3.5 py-2.5 bg-[#FAF9F5] border border-[#DCD6CD] rounded-lg text-sm text-[#1C1C1C] placeholder:text-[#8A857D] focus:outline-none focus:ring-2 focus:ring-[#C19A6B] focus:bg-white transition-all resize-none"
                 />
               </div>
+
+              <FormPrivacyNotice />
 
               <div className="flex items-center justify-between pt-2">
                 <div className="flex items-center gap-1.5 text-xs text-[#7A756D]">
