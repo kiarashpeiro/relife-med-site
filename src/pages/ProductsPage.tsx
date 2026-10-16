@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Product, MainCategoryType } from '../types';
 import { useApp } from '../context/AppContext';
 import { PRODUCTS_DATA } from '../data/products';
@@ -9,6 +9,8 @@ interface ProductsPageProps {
   onOpenPdf: (product: Product) => void;
   onOpenVideo: (product: Product) => void;
   onOpenSpec: (product: Product) => void;
+  initialCategory?: string;
+  onCategoryChange?: (category: string | undefined) => void;
 }
 
 type MainCategoryFilter = 'همه' | MainCategoryType;
@@ -17,13 +19,22 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
   onOpenPdf,
   onOpenVideo,
   onOpenSpec,
+  initialCategory,
+  onCategoryChange,
 }) => {
   const { products: contextProducts } = useApp();
   const allProducts = contextProducts && contextProducts.length > 0 ? contextProducts : PRODUCTS_DATA;
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedMainCategory, setSelectedMainCategory] = useState<MainCategoryFilter>('همه');
+  const [selectedMainCategory, setSelectedMainCategory] = useState<MainCategoryFilter>(
+    (initialCategory as MainCategoryFilter) || 'همه'
+  );
   const [selectedSubCategory, setSelectedSubCategory] = useState<string>('همه');
+
+  // Back/forward between /category/... URLs
+  useEffect(() => {
+    setSelectedMainCategory((initialCategory as MainCategoryFilter) || 'همه');
+  }, [initialCategory]);
 
   // Main Categories definition
   const mainCategories: { id: MainCategoryFilter; label: string; labelEn: string; icon: React.ReactNode }[] = [
@@ -52,6 +63,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
   const handleMainCategoryChange = (cat: MainCategoryFilter) => {
     setSelectedMainCategory(cat);
     setSelectedSubCategory('همه'); // reset subcategory on main change
+    onCategoryChange?.(cat === 'همه' ? undefined : cat);
   };
 
   const filteredProducts = useMemo(() => {

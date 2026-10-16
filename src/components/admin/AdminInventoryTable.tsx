@@ -1,3 +1,4 @@
+import { PermanentLinks } from './PermanentLinks';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Product } from '../../types';
@@ -413,6 +414,7 @@ export const AdminInventoryTable: React.FC<AdminInventoryTableProps> = ({
                               <span className="w-2 h-2 rounded-full bg-blue-500" title="لینک ویدیوی خارجی متصل است" />
                             )}
                           </div>
+                          <PermanentLinks id={product.id} onCopied={showToast} />
                         </div>
                       </td>
 

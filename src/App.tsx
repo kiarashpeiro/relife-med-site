@@ -14,10 +14,13 @@ import { VideoTutorialModal } from './components/VideoTutorialModal';
 import { EnquireModal } from './components/EnquireModal';
 import { SearchModal } from './components/SearchModal';
 import { CheckCircle, AlertCircle, X, ShieldAlert } from 'lucide-react';
+import { parseLocation, pathFor, navigate } from './utils/router';
 
 function MainAppContent() {
-  const [currentTab, setCurrentTab] = useState<PageTab>('home');
-  const { toastMessage, clearToast, showToast } = useApp();
+  const initialRoute = parseLocation();
+  const [currentTab, setTab] = useState<PageTab>(initialRoute.tab);
+  const [productCategory, setProductCategory] = useState<string | undefined>(initialRoute.category);
+  const { toastMessage, clearToast, showToast, products } = useApp();
   
   // Modal states
   const [selectedProductForSpec, setSelectedProductForSpec] = useState<Product | null>(null);
@@ -26,6 +29,42 @@ function MainAppContent() {
   const [selectedProductForEnquire, setSelectedProductForEnquire] = useState<Product | null>(null);
   const [isEnquireModalOpen, setIsEnquireModalOpen] = useState(false);
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
+
+  // Tab change from a click: update the address bar too
+  const setCurrentTab = (tab: PageTab, category?: string) => {
+    setTab(tab);
+    setProductCategory(category);
+    setSelectedProductForSpec(null);
+    navigate(pathFor({ tab, category }));
+  };
+
+  // Apply a URL (initial load, back/forward) to the UI without pushing history
+  const applyRoute = React.useCallback(() => {
+    const r = parseLocation();
+    setTab(r.tab);
+    setProductCategory(r.category);
+    const p = r.productId ? products.find(x => x.id === r.productId) || null : null;
+    setSelectedProductForSpec(p);
+    if (p && r.open === 'catalog') setSelectedProductForPdf(p);
+    if (p && r.open === 'video') setSelectedProductForVideo(p);
+  }, [products]);
+
+  // Products come from the server asynchronously: re-resolve a /products/<id> URL once they arrive
+  const routeAppliedRef = React.useRef(false);
+  useEffect(() => {
+    if (routeAppliedRef.current) return;
+    const r = parseLocation();
+    // Apply once; for a product URL wait until that product is loaded (admin edits must not reset the view)
+    if (!r.productId || products.some(x => x.id === r.productId)) {
+      applyRoute();
+      routeAppliedRef.current = true;
+    }
+  }, [products, applyRoute]);
+
+  useEffect(() => {
+    window.addEventListener('popstate', applyRoute);
+    return () => window.removeEventListener('popstate', applyRoute);
+  }, [applyRoute]);
 
   // Global Keyboard Shortcut: Ctrl + A (or Cmd + A on Mac) to enter the Admin Panel
   useEffect(() => {
@@ -65,6 +104,12 @@ function MainAppContent() {
 
   const handleOpenSpec = (product: Product) => {
     setSelectedProductForSpec(product);
+    navigate(pathFor({ tab: currentTab, productId: product.id }));
+  };
+
+  const closeSpec = () => {
+    setSelectedProductForSpec(null);
+    navigate(pathFor({ tab: currentTab, category: productCategory }));
   };
 
   const handleOpenEnquire = (product?: Product) => {
@@ -72,9 +117,7 @@ function MainAppContent() {
     setIsEnquireModalOpen(true);
   };
 
-  const handleSelectProductFromSearch = (product: Product) => {
-    setSelectedProductForSpec(product);
-  };
+  const handleSelectProductFromSearch = (product: Product) => handleOpenSpec(product);
 
   return (
     <div className="min-h-screen bg-[var(--color-bg,#F8FAFC)] text-[var(--color-dark,#212121)] flex flex-col font-fa selection:bg-[var(--color-primary,#3F51B5)] selection:text-white relative" dir="rtl">
@@ -121,6 +164,11 @@ function MainAppContent() {
 
         {currentTab === 'products' && (
           <ProductsPage
+            initialCategory={productCategory}
+            onCategoryChange={cat => {
+              setProductCategory(cat);
+              navigate(pathFor({ tab: 'products', category: cat }));
+            }}
             onOpenPdf={handleOpenPdf}
             onOpenVideo={handleOpenVideo}
             onOpenSpec={handleOpenSpec}
@@ -165,7 +213,7 @@ function MainAppContent() {
       <ProductSpecModal
         product={selectedProductForSpec}
         isOpen={Boolean(selectedProductForSpec)}
-        onClose={() => setSelectedProductForSpec(null)}
+        onClose={closeSpec}
         onOpenPdf={handleOpenPdf}
         onOpenVideo={handleOpenVideo}
         onOpenEnquire={handleOpenEnquire}

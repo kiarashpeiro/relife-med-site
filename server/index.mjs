@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { load, save, hashPassword, verifyPassword, passwordWeakness, audit, describeHash } from './db.mjs';
 import { sanitizeProduct, sanitizeBrand, IMAGE_HOSTS } from './validate.mjs';
+import { mountSeo } from './seo.mjs';
 import {
   COOKIE,
   createSession,
@@ -279,11 +280,10 @@ api.use((err, _req, res, _next) => {
 
 app.use('/api', api);
 
+// index.html is never served raw: every page gets its own title/meta/JSON-LD from seo.mjs
+const renderPage = mountSeo(app, STATIC_DIR);
 app.use(express.static(STATIC_DIR, { index: false, maxAge: '7d', dotfiles: 'deny' }));
-app.get('*', (_req, res) => {
-  res.setHeader('Cache-Control', 'no-cache');
-  res.sendFile(path.join(STATIC_DIR, 'index.html'));
-});
+app.get('*', renderPage);
 
 app.listen(PORT, HOST, () => {
   console.log(`Relife server listening on http://${HOST}:${PORT}`);
