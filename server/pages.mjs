@@ -2,7 +2,9 @@
 import { esc, clip } from './html.mjs';
 import { SITE, CATEGORIES, categoryBySlug, categoryByFa, getProducts, getBrand, findProduct, ID_RE } from './routes.mjs';
 
-const abs = u => (!u ? '' : /^https?:\/\//.test(u) ? u : SITE + (u.startsWith('/') ? u : '/' + u));
+// Uploaded (inline data:) images cannot be used in meta tags or JSON-LD: fall back to the logo
+const abs = u =>
+  !u ? '' : u.startsWith('data:') ? SITE + '/brand/logo.png' : /^https?:\/\//.test(u) ? u : SITE + (u.startsWith('/') ? u : '/' + u);
 const productUrl = p => `${SITE}/products/${encodeURIComponent(p.id)}`;
 
 function organization(brand) {

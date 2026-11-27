@@ -2,7 +2,7 @@
 // Images must come from this site, an inline uploaded image, or an allow-listed host
 // (the same list is used in the CSP img-src directive).
 
-export const IMAGE_HOSTS = ['images.unsplash.com'];
+export const IMAGE_HOSTS = ['images.unsplash.com', 'i.ibb.co', 'i.postimg.cc'];
 
 const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
 const strList = (v, maxItems, maxLen) =>

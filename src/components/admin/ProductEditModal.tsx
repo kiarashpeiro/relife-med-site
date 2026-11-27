@@ -152,6 +152,72 @@ export const ProductEditModal: React.FC<ProductEditModalProps> = ({
         ]
   );
 
+  const [imageError, setImageError] = useState('');
+
+  // Hosts the server accepts for linked images (keep in sync with IMAGE_HOSTS in server/validate.mjs)
+  const ALLOWED_IMAGE_HOSTS = ['images.unsplash.com', 'i.ibb.co', 'i.postimg.cc'];
+
+  const imageLinkProblem = (value: string): string => {
+    const v = value.trim();
+    if (!v || v.startsWith('data:image/')) return '';
+    if (v.startsWith('/') && !v.startsWith('//')) return '';
+    try {
+      const u = new URL(v);
+      if (u.protocol === 'https:' && ALLOWED_IMAGE_HOSTS.includes(u.hostname)) return '';
+    } catch {
+      return 'این متن یک آدرس معتبر نیست. فقط خود لینک عکس را وارد کنید (بدون کد HTML).';
+    }
+    return `این لینک پذیرفته نمی‌شود. فقط لینک مستقیم از ${ALLOWED_IMAGE_HOSTS.join('، ')} یا آدرس داخلی سایت (مثل /images/photo.jpg) مجاز است. می‌توانید عکس را با دکمه «انتخاب عکس از دستگاه» بارگذاری کنید.`;
+  };
+
+  const handleImageFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setImageError('');
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
+      setImageError('فقط فایل PNG، JPG یا WebP قابل قبول است.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => setImageError('خواندن فایل ناموفق بود.');
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => setImageError('این فایل به‌عنوان عکس باز نشد.');
+      img.onload = () => {
+        const MAX = 1200;
+        const scale = Math.min(1, MAX / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          setImageError('مرورگر از پردازش عکس پشتیبانی نمی‌کند.');
+          return;
+        }
+        // Transparent PNGs get a white background, because the result is stored as JPEG
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        let quality = 0.82;
+        let out = canvas.toDataURL('image/jpeg', quality);
+        while (out.length > 400_000 && quality > 0.45) {
+          quality -= 0.1;
+          out = canvas.toDataURL('image/jpeg', quality);
+        }
+        if (out.length > 2_900_000) {
+          setImageError('عکس بیش از حد بزرگ است.');
+          return;
+        }
+        setImage(out);
+      };
+      img.src = reader.result as string;
+    };
+    reader.readAsDataURL(file);
+  };
+
   if (!isOpen) return null;
 
   // Catalog Helper Handlers
@@ -247,6 +313,12 @@ export const ProductEditModal: React.FC<ProductEditModalProps> = ({
   // Form Submit
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (imageLinkProblem(image)) {
+      setActiveTab('general');
+      setImageError(imageLinkProblem(image));
+      return;
+    }
 
     const parseLines = (text: string) =>
       text
@@ -562,16 +634,55 @@ export const ProductEditModal: React.FC<ProductEditModalProps> = ({
               {/* Visuals & Media */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">آدرس عکس کالا (URL مستقیم)</label>
+                  <label className="block font-bold text-slate-700 mb-1">عکس کالا</label>
+                  <div className="flex items-center gap-2">
+                    <label className="px-3 py-2 bg-[var(--color-primary,#3F51B5)] hover:bg-[#303F9F] text-white rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap">
+                      انتخاب عکس از دستگاه
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        onChange={handleImageFile}
+                        className="hidden"
+                      />
+                    </label>
+                    {image && !imageLinkProblem(image) && (
+                      <img
+                        src={image}
+                        alt=""
+                        className="w-10 h-10 rounded-lg object-cover border border-slate-200"
+                      />
+                    )}
+                    {image.startsWith('data:') && (
+                      <button
+                        type="button"
+                        onClick={() => setImage('')}
+                        className="text-[11px] text-rose-600 hover:underline cursor-pointer"
+                      >
+                        حذف عکس
+                      </button>
+                    )}
+                  </div>
                   <input
                     type="text"
-                    value={image}
-                    onChange={(e) => setImage(e.target.value)}
-                    placeholder="https://images.unsplash.com/..."
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono text-slate-900"
+                    value={image.startsWith('data:') ? '' : image}
+                    onChange={(e) => {
+                      setImageError('');
+                      setImage(e.target.value);
+                    }}
+                    placeholder={
+                      image.startsWith('data:')
+                        ? 'عکس از دستگاه انتخاب شد'
+                        : 'یا لینک مستقیم عکس: https://i.ibb.co/...'
+                    }
+                    className="w-full mt-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono text-slate-900"
                   />
+                  {(imageError || imageLinkProblem(image)) && (
+                    <span className="text-[11px] text-rose-600 mt-1 block leading-relaxed">
+                      {imageError || imageLinkProblem(image)}
+                    </span>
+                  )}
                   <span className="text-[10px] text-slate-500 mt-0.5 block">
-                    در صورت خالی بودن، تصویر شبیه‌ساز وکتوری جایگزین خواهد شد.
+                    عکس انتخابی خودکار کوچک و فشرده می‌شود. در صورت خالی بودن، تصویر شبیه‌ساز وکتوری جایگزین خواهد شد.
                   </span>
                 </div>
 

@@ -1,7 +1,26 @@
-# Deployment (Ubuntu 24.04)
+# Deployment
 
-Architecture: Nginx (port 80/443) → Node/Express on `127.0.0.1:3001` (systemd service `relife`).
-Data (admin password hash, inquiries, products, branding) is stored in `/var/lib/relife/db.json`.
+Architecture: Nginx (port 80/443) → Node/Express on `127.0.0.1:3001` (systemd service).
+Data (admin password hash, inquiries, products, branding) is stored in `db.json` inside the
+service's `DATA_DIR`, outside the app folder. A release never replaces it.
+
+> **Names differ between servers. Check before running anything.**
+>
+> | | Fresh server made by `setup-server.sh` | Current live server (checked 2026-11-25) |
+> |---|---|---|
+> | OS | Ubuntu 24.04 | Ubuntu 22.04 |
+> | systemd service | `relife` | `relife-med` |
+> | Database | `/var/lib/relife/db.json` | `/var/lib/relife-med/db.json` |
+> | App folder | `/opt/relife/app` | `/opt/relife/app` |
+> | SSH port | 9011 | 22 |
+>
+> To see the real values on any server:
+> ```bash
+> systemctl list-units --type=service | grep -i relife
+> systemctl cat relife-med 2>/dev/null || systemctl cat relife
+> ```
+> The commands below use `relife` and `/var/lib/relife`; replace them with what the server shows.
+> `install-release.sh` detects the service name by itself.
 
 ## First-time setup
 ```bash
@@ -13,10 +32,32 @@ ssh -p 9011 root@SERVER "bash /tmp/setup-server.sh"
 ```bash
 npm run build
 cd server && npm install --omit=dev && cd ..
-tar -czf relife-release.tar.gz dist server/package.json server/*.mjs server/node_modules
+tar -czf relife-release.tar.gz dist server/package.json server/*.mjs server/seed.json server/node_modules
 scp -P 9011 relife-release.tar.gz deploy/install-release.sh root@SERVER:/tmp/
 ssh -p 9011 root@SERVER "bash /tmp/install-release.sh /tmp/relife-release.tar.gz"
 ```
+`install-release.sh` finds the service (`relife-med` or `relife`), backs up `db.json` to
+`/root/relife-backups/`, keeps the previous app as `/opt/relife/app.prev-<date>`, and puts it
+back automatically if the new version does not start. It prints `INSTALL_OK` on success.
+It never deletes old copies; remove `app.prev-*` by hand once the new version is confirmed.
+
+## Moving to a new server
+1. On the old server, copy the database: `DATA_DIR/db.json` (see the table above).
+2. On the new server run `setup-server.sh` (creates service `relife` and `/var/lib/relife`).
+3. Put the database in place before the first start:
+   ```bash
+   cp db.json /var/lib/relife/db.json
+   chown relife:relife /var/lib/relife/db.json && chmod 600 /var/lib/relife/db.json
+   ```
+4. Build and install a release as described above, then set up HTTPS.
+5. Product photos uploaded from the admin panel are stored inside `db.json`, so they move with it.
+
+## Product images
+The admin product form accepts: a photo chosen from the device (resized in the browser and stored
+in `db.json`), a site path such as `/images/name.jpg`, or a direct `https` link from an allowed
+host. Allowed hosts are listed in `IMAGE_HOSTS` in `server/validate.mjs`
+(`images.unsplash.com`, `i.ibb.co`, `i.postimg.cc`); the same list feeds the CSP `img-src`.
+Any other link is rejected in the form and replaced by the site logo on the server.
 
 ## Admin password
 ```bash
