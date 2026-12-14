@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { BrandConfig } from '../../types';
 import {
@@ -32,8 +32,18 @@ export const AdminBrandingTab: React.FC = () => {
   const [activeSubTab, setActiveSubTab] = useState<'palette' | 'texts' | 'images' | 'announcement' | 'contact'>('palette');
   const [isSaving, setIsSaving] = useState(false);
 
-  // Form states initialized with brandConfig
+  // Form states initialized with brandConfig; resync when server config
+  // arrives/changes and the form has no unsaved edits, so a stale form
+  // never overwrites newer settings on save.
   const [formData, setFormData] = useState<BrandConfig>({ ...brandConfig });
+  const initialRef = useRef<string>(JSON.stringify(brandConfig));
+  useEffect(() => {
+    if (JSON.stringify(formData) === initialRef.current) {
+      setFormData({ ...brandConfig });
+      initialRef.current = JSON.stringify(brandConfig);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [brandConfig]);
 
   const handlePaletteColorChange = (key: keyof BrandConfig['colors'], value: string) => {
     const newColors = { ...formData.colors, [key]: value };
@@ -57,7 +67,17 @@ export const AdminBrandingTab: React.FC = () => {
   const handleSaveAllBranding = (e: React.FormEvent) => {
     e.preventDefault();
     setIsSaving(true);
-    updateBrandConfig(formData);
+    // Save only fields actually changed in this form; untouched fields keep
+    // their current (possibly newer) values instead of reverting.
+    const initial = JSON.parse(initialRef.current) as BrandConfig;
+    const diff: Partial<BrandConfig> = {};
+    (Object.keys(formData) as (keyof BrandConfig)[]).forEach((k) => {
+      if (JSON.stringify(formData[k]) !== JSON.stringify(initial[k])) {
+        (diff as Record<string, unknown>)[k] = formData[k];
+      }
+    });
+    updateBrandConfig(diff);
+    initialRef.current = JSON.stringify({ ...brandConfig, ...diff });
     setTimeout(() => {
       setIsSaving(false);
       showToast('کلیه تغییرات بصری، متون و تنظیمات برند به صورت سراسری ذخیره و اعمال شد.');

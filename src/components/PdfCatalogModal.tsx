@@ -73,7 +73,16 @@ export const PdfCatalogModal: React.FC<PdfCatalogModalProps> = ({ product, isOpe
           </div>
         </div>
 
-        {/* PDF Paper Viewer */}
+        {/* PDF Paper Viewer: real uploaded catalog first, default pages only as fallback */}
+        {product.catalogPdfUrl ? (
+          <div className="flex-1 bg-[#1C1C1C]/90 min-h-[560px]">
+            <iframe
+              src={product.catalogPdfUrl}
+              title={`کاتالوگ ${product.title}`}
+              className="w-full h-full min-h-[560px] border-0"
+            />
+          </div>
+        ) : (
         <div className="p-6 overflow-y-auto flex-1 bg-[#1C1C1C]/90 flex justify-center">
           <div className="w-full max-w-2xl bg-[#FDFCF8] text-[#1C1C1C] rounded-lg shadow-xl p-8 space-y-6 min-h-[560px] flex flex-col justify-between border border-[#E5E0D8]">
             {/* PDF Header */}
@@ -148,7 +157,9 @@ export const PdfCatalogModal: React.FC<PdfCatalogModalProps> = ({ product, isOpe
           </div>
         </div>
 
-        {/* PDF Page Navigation Footer */}
+        )}
+        {/* PDF Page Navigation Footer (fallback pages only) */}
+        {!product.catalogPdfUrl && (
         <div className="flex items-center justify-between px-6 py-3 bg-[#2B2927] text-[#FDFCF8] border-t border-[#3E3A36] text-xs">
           <div className="flex items-center gap-2">
             <button
@@ -174,6 +185,7 @@ export const PdfCatalogModal: React.FC<PdfCatalogModalProps> = ({ product, isOpe
 
           <span className="text-[#A8A29A]">سند رسمی قابل ارجاع کلینیکی</span>
         </div>
+        )}
       </div>
     </div>
   );

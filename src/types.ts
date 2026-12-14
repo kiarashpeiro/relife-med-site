@@ -108,6 +108,9 @@ export interface BrandConfig {
   // Global palette
   colors: BrandPalette;
   // Global Hero & Story contents
+  heroBadge?: string;
+  heroTitle?: string;
+  heroSubtitle?: string;
   heroHeadline: string;
   heroSubheadline: string;
   heroImage: string;

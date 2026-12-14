@@ -32,6 +32,18 @@ export const VideoTutorialModal: React.FC<VideoTutorialModalProps> = ({ product,
 
   if (!isOpen || !product) return null;
 
+  // Real player when a video link exists; simulation only as fallback.
+  const embedUrl = (() => {
+    const u = product.videoUrl?.trim();
+    if (!u) return null;
+    const yt = u.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{6,})/);
+    if (yt) return `https://www.youtube.com/embed/${yt[1]}`;
+    const ap = u.match(/aparat\.com\/(?:v|video\/video\/embed\/videohash)\/([\w-]+)/);
+    if (ap) return `https://www.aparat.com/video/video/embed/videohash/${ap[1]}/vt/frame`;
+    return null;
+  })();
+  const isDirectVideo = !!product.videoUrl && /\.(mp4|webm|ogg)(\?|#|$)/i.test(product.videoUrl.trim());
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C1C1C]/80 backdrop-blur-xs animate-fade-in" dir="rtl">
       <div className="relative w-full max-w-4xl bg-[#23211F] rounded-2xl shadow-2xl border border-[#3E3A36] overflow-hidden max-h-[92vh] flex flex-col">
@@ -53,8 +65,18 @@ export const VideoTutorialModal: React.FC<VideoTutorialModalProps> = ({ product,
 
         {/* Content Body: Video Player Screen on Left + Step List on Right */}
         <div className="p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 overflow-y-auto flex-1">
-          {/* Simulated Video Player */}
           <div className="lg:col-span-7 flex flex-col">
+            {(embedUrl || isDirectVideo) ? (
+              <div className="relative w-full aspect-video bg-[#141312] rounded-xl overflow-hidden border border-[#3E3A36]">
+                {embedUrl ? (
+                  <iframe src={embedUrl} title={`ویدیوی ${product.title}`} className="w-full h-full border-0" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowFullScreen />
+                ) : (
+                  <video src={product.videoUrl} controls className="w-full h-full" preload="metadata" />
+                )}
+              </div>
+            ) : (
+            <>
+            {/* Simulated Video Player (fallback, no video link) */}
             <div className="relative w-full aspect-video bg-[#141312] rounded-xl overflow-hidden border border-[#3E3A36] flex flex-col justify-between p-4 group">
               {/* Clinical overlay backdrop */}
               <div className="absolute inset-0 flex items-center justify-center opacity-85">
@@ -136,6 +158,8 @@ export const VideoTutorialModal: React.FC<VideoTutorialModalProps> = ({ product,
               </div>
             </div>
 
+            </>
+            )}
             <p className="text-xs text-[#A8A29A] mt-3 leading-relaxed">
               * این آموزش ویژه پزشکان، کاردرمانگران، فیزیوتراپیست‌ها و بیماران ترخیص شده جهت تنظیم صحیح درجه کشش و جلوگیری از اعمال فشار موضعی است.
             </p>

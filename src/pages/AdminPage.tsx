@@ -590,6 +590,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigateTab, onOpenSpec 
 
       {/* Full Product Add / Edit Modal with Catalog, Video, Specs, and Inventory */}
       <ProductEditModal
+        key={editingProduct?.id ?? 'new'}
         isOpen={isProductModalOpen}
         onClose={() => {
           setIsProductModalOpen(false);

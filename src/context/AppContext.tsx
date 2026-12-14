@@ -73,6 +73,7 @@ interface AppContextType {
   lastPentestResult: { summary: SecurityAuditSummary; results: PentestTestResult[] } | null;
 
   // Global Notification / Toast
+  saveStatus: 'idle' | 'saving' | 'saved' | 'error';
   toastMessage: string | null;
   showToast: (msg: string) => void;
   clearToast: () => void;
@@ -226,24 +227,46 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [products]);
 
+  // Single-flight save queue: one PUT per endpoint at a time; changes made
+  // while a save is in flight are coalesced and sent right after with the
+  // latest state, so a stale response can never overwrite a newer save.
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const saveQueueRef = useRef<Record<string, { inFlight: boolean; pending: unknown }>>({});
+  const enqueueSave = useCallback((path: string, body: unknown, errMsg: string) => {
+    const q = (saveQueueRef.current[path] ??= { inFlight: false, pending: undefined });
+    q.pending = body;
+    if (q.inFlight) return;
+    const run = async () => {
+      q.inFlight = true;
+      setSaveStatus('saving');
+      while (q.pending !== undefined) {
+        const payload = q.pending;
+        q.pending = undefined;
+        try {
+          await api(path, { method: 'PUT', body: payload });
+        } catch {
+          setSaveStatus('error');
+          showToast(errMsg);
+          q.inFlight = false;
+          return;
+        }
+      }
+      q.inFlight = false;
+      setSaveStatus('saved');
+    };
+    void run();
+  }, [showToast]);
+
   useEffect(() => {
     if (!isAdminAuthenticated || !serverLoadedRef.current) return;
-    const t = setTimeout(() => {
-      api('/admin/products', { method: 'PUT', body: products }).catch(() =>
-        showToast('خطا در ذخیره محصولات روی سرور')
-      );
-    }, 800);
+    const t = setTimeout(() => enqueueSave('/admin/products', products, 'خطا در ذخیره محصولات روی سرور'), 800);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [products]);
 
   useEffect(() => {
     if (!isAdminAuthenticated || !serverLoadedRef.current) return;
-    const t = setTimeout(() => {
-      api('/admin/brand', { method: 'PUT', body: brandConfig }).catch(() =>
-        showToast('خطا در ذخیره تنظیمات برند روی سرور')
-      );
-    }, 800);
+    const t = setTimeout(() => enqueueSave('/admin/brand', brandConfig, 'خطا در ذخیره تنظیمات برند روی سرور'), 800);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [brandConfig]);
@@ -662,6 +685,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addSecurityLog,
         runPentestScan,
         lastPentestResult,
+        saveStatus,
         toastMessage,
         showToast,
         clearToast,
