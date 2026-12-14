@@ -3,6 +3,7 @@ import { PageTab } from '../types';
 import { Logo } from './Logo';
 import { useApp } from '../context/AppContext';
 import { Search, Menu, X, Shield, LogOut, Megaphone, ArrowLeft } from 'lucide-react';
+import { ThemeToggle } from './ThemeToggle';
 
 interface NavbarProps {
   currentTab: PageTab;
@@ -139,6 +140,8 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
             )}
 
+            <ThemeToggle />
+
             <button
               onClick={onOpenSearch}
               className="p-2.5 text-slate-600 hover:text-[var(--color-primary,#2f6f8f)] hover:bg-slate-100 rounded-full transition-colors cursor-pointer"
@@ -168,6 +171,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <Shield className="w-4 h-4" />
               </button>
             )}
+            <ThemeToggle className="p-2" />
             <button
               onClick={onOpenSearch}
               className="p-2 text-slate-600 hover:text-[var(--color-primary,#2f6f8f)] rounded-lg"

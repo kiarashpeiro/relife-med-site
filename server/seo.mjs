@@ -13,7 +13,7 @@ const SHELL_STYLE =
   '.app-skeleton{max-width:72rem;margin:0 auto;padding:1rem}.app-skeleton .sk{background:#e2e8f0;border-radius:.75rem;animation:sk-pulse 1.4s ease-in-out infinite}' +
   '.app-skeleton .sk-bar{height:3.5rem;margin-bottom:1.5rem}.app-skeleton .sk-hero{height:16rem;margin-bottom:1.5rem}' +
   '.app-skeleton .sk-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:1rem}.app-skeleton .sk-card{height:9rem}' +
-  '@keyframes sk-pulse{0%,100%{opacity:1}50%{opacity:.45}}@media (prefers-color-scheme:dark){body{background:#0f172a}.app-skeleton .sk{background:#1e293b}}' +
+  '@keyframes sk-pulse{0%,100%{opacity:1}50%{opacity:.45}}html.dark body{background:#0d1b23}.dark .app-skeleton .sk{background:#1b333f}' +
   '@media (prefers-reduced-motion:reduce){.app-skeleton .sk{animation:none}}</style>';
 const SKELETON =
   '<div class="app-skeleton" aria-hidden="true"><div class="sk sk-bar"></div><div class="sk sk-hero"></div>' +

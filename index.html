@@ -2,6 +2,8 @@
 <html lang="fa" dir="rtl">
   <head>
     <meta charset="UTF-8" />
+    <!-- Theme before first paint (no flash); external because CSP is script-src 'self' -->
+    <script src="/theme-init.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Relife med | فناوری‌های پیشرفته پزشکی و سامانه‌های رباتیک توانبخشی</title>
     <meta name="description" content="Relife med - پیشگام در ساخت ربات‌های پیشرفته توانبخشی، تجهیزات ارتوپدی و آتل‌های هوشمند، و راهکارهای نوین زخم‌تراپی" />
@@ -20,7 +22,7 @@
       .app-skeleton .sk-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:1rem}
       .app-skeleton .sk-card{height:9rem}
       @keyframes sk-pulse{0%,100%{opacity:1}50%{opacity:.45}}
-      @media (prefers-color-scheme:dark){body{background:#0f172a}.app-skeleton .sk{background:#1e293b}}
+      html.dark body{background:#0d1b23}.dark .app-skeleton .sk{background:#1b333f}
       @media (prefers-reduced-motion:reduce){.app-skeleton .sk{animation:none}}
     </style>
   </head>

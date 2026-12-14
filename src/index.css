@@ -148,3 +148,105 @@
   [data-reveal], .reveal { opacity: 1; transform: none; }
   .rl-card-hover:hover, .hover-lift:hover, .rl-btn-primary:hover { transform: none; }
 }
+
+/* ---------------------------------------------------------------------------
+   Dark mode (v3). The `dark` class on <html> is set pre-paint by
+   public/theme-init.js (saved choice, else prefers-color-scheme) and flipped
+   by ThemeToggle. Palette stays in the splash-blue family: deep blue-teal
+   surfaces, soft off-white text, lighter splash for links/accents.
+   Brand colors arrive as inline CSS variables from AppContext, so the dark
+   values below use !important to win over those inline light values.
+   Component markup mostly uses slate/white utilities and a few light
+   arbitrary hexes; those utilities are remapped here instead of editing
+   every component. Saturated brand swatches in the admin palette picker are
+   deliberately NOT remapped. Unlayered rules beat Tailwind's layered
+   utilities, which is what makes the remap work.
+--------------------------------------------------------------------------- */
+html.dark {
+  color-scheme: dark;
+  --color-primary: #4a87a8 !important;
+  --color-primary-hover: #6fa8c4 !important;
+  --color-cyan: #6fa8c4 !important;
+  --color-cyan-light: #a8cfe2 !important;
+  --color-accent: #3fbf97 !important;
+  --color-dark: #e8f1f5 !important;
+  --color-bg: #0d1b23 !important;
+  --color-surface: #14262f;
+  --color-surface-muted: #1b333f;
+  --color-border: #274655;
+  --color-muted: #a7bcc6;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 8px 24px -12px rgb(0 0 0 / 0.55);
+  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.4), 0 20px 40px -16px rgb(0 0 0 / 0.65);
+}
+html.dark body { background-color: var(--color-bg); color: var(--color-dark); }
+.dark ::-webkit-scrollbar-thumb { background: #33566a; }
+.dark .rl-skeleton {
+  background: linear-gradient(90deg, var(--color-surface-muted) 25%, #24434f 50%, var(--color-surface-muted) 75%);
+  background-size: 200% 100%;
+}
+.dark .rl-partner-logo { filter: grayscale(1) invert(0.85); opacity: 0.75; }
+.dark .rl-partner-logo:hover { filter: invert(0.9); opacity: 1; }
+.dark input, .dark select, .dark textarea { color-scheme: dark; }
+
+/* Surfaces */
+.dark .bg-white, .dark .bg-\[\#ffffff\], .dark .bg-\[\#FDFCF8\],
+.dark .bg-\[\#FAF9F5\], .dark .bg-\[\#FAF8F5\] { background-color: var(--color-surface); }
+.dark .bg-slate-50, .dark .bg-\[\#F8FAFC\], .dark .bg-\[\#F7FAFB\],
+.dark .bg-\[\#f7fafb\], .dark .bg-\[\#eff5f8\] { background-color: var(--color-bg); }
+.dark .bg-slate-100, .dark .bg-\[\#e3eef3\], .dark .bg-\[\#F2ECE1\],
+.dark .bg-\[\#F3EFE8\], .dark .bg-\[\#F0ECE4\] { background-color: var(--color-surface-muted); }
+.dark .bg-slate-200, .dark .bg-slate-300 { background-color: #24434f; }
+.dark .bg-white\/90, .dark .bg-white\/92, .dark .bg-white\/95 {
+  background-color: rgb(20 38 47 / 0.92);
+}
+.dark .bg-slate-50\/50, .dark .bg-slate-50\/70, .dark .bg-slate-50\/80 {
+  background-color: rgb(27 51 63 / 0.55);
+}
+.dark .bg-slate-200\/60 { background-color: rgb(36 67 79 / 0.6); }
+.dark .hover\:bg-white:hover, .dark .focus\:bg-white:focus { background-color: var(--color-surface); }
+.dark .hover\:bg-slate-50:hover, .dark .hover\:bg-slate-100:hover,
+.dark .group-hover\:bg-slate-100:hover { background-color: var(--color-surface-muted); }
+.dark .hover\:bg-slate-200:hover, .dark .hover\:bg-slate-300:hover { background-color: #2b4f61; }
+
+/* Tinted status surfaces keep their hue, deepened */
+.dark .bg-rose-50 { background-color: rgb(80 28 38 / 0.55); }
+.dark .bg-amber-50 { background-color: rgb(84 58 14 / 0.5); }
+.dark .bg-emerald-50 { background-color: rgb(14 66 50 / 0.55); }
+.dark .bg-indigo-50, .dark .bg-blue-50, .dark .bg-cyan-50, .dark .bg-sky-50 {
+  background-color: rgb(22 52 74 / 0.6);
+}
+.dark .bg-rose-100 { background-color: rgb(96 32 46 / 0.65); }
+.dark .bg-amber-100 { background-color: rgb(102 70 16 / 0.6); }
+.dark .bg-emerald-100 { background-color: rgb(18 80 60 / 0.65); }
+.dark .bg-indigo-100, .dark .bg-cyan-100 { background-color: rgb(28 64 90 / 0.65); }
+
+/* Text (text-white stays white: it sits on primary/dark surfaces) */
+.dark .text-slate-900, .dark .text-slate-800,
+.dark .text-\[\#1C1C1C\], .dark .text-\[\#1e2a32\], .dark .text-\[\#2B2927\] { color: #e8f1f5; }
+.dark .text-slate-700, .dark .text-\[\#2c3e47\], .dark .text-\[\#4A4641\] { color: #cfdee6; }
+.dark .text-slate-600, .dark .text-\[\#43545e\], .dark .text-\[\#5A5752\],
+.dark .text-\[\#5b6b74\] { color: #b3c6d0; }
+.dark .text-slate-500, .dark .text-\[\#7A756D\], .dark .text-\[\#7d8f99\] { color: #9db4c0; }
+.dark .text-slate-400, .dark .text-\[\#8A857D\], .dark .text-\[\#A8A29A\] { color: #8ba3b0; }
+.dark .text-\[\#2f6f8f\], .dark .text-\[\#245a75\], .dark .text-\[\#3a7ca5\] { color: #7db3cf; }
+.dark .text-\[\#8C6239\] { color: #d8b48a; }
+.dark .hover\:text-slate-900:hover, .dark .hover\:text-slate-800:hover { color: #ffffff; }
+.dark .hover\:text-slate-700:hover, .dark .hover\:text-slate-600:hover { color: #e8f1f5; }
+
+/* Borders, dividers, gradients */
+.dark .border-slate-100, .dark .border-slate-200, .dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+.dark .border-\[\#d9e6ec\], .dark .border-\[\#DCD6CD\], .dark .border-\[\#E8E3DA\],
+.dark .border-\[\#E5E0D8\], .dark .border-\[\#E2DDD3\], .dark .border-\[\#E5DDD0\] {
+  border-color: var(--color-border);
+}
+.dark .border-slate-300, .dark .border-\[\#c9dce5\] { border-color: #33566a; }
+.dark .border-slate-200\/80, .dark .border-slate-200\/90 { border-color: rgb(39 70 85 / 0.85); }
+.dark .hover\:border-slate-300:hover { border-color: #3d6379; }
+.dark .from-slate-100, .dark .from-slate-200 { --tw-gradient-from: var(--color-surface-muted); }
+.dark .to-slate-200, .dark .to-slate-300 { --tw-gradient-to: #24434f; }
+.dark .to-white { --tw-gradient-to: var(--color-surface); }
+
+/* Smooth theme flip without animating on first paint */
+@media (prefers-reduced-motion: no-preference) {
+  body, .rl-card, header, footer { transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease; }
+}
