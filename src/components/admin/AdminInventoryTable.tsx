@@ -20,7 +20,9 @@ import {
   Trash2,
   Plus,
   FileText,
-  Video
+  Video,
+  GripVertical,
+  Star
 } from 'lucide-react';
 
 interface AdminInventoryTableProps {
@@ -34,6 +36,7 @@ export const AdminInventoryTable: React.FC<AdminInventoryTableProps> = ({
 }) => {
   const {
     products,
+    updateProduct,
     updateProductInventory,
     deleteProduct,
     resetProducts,
@@ -47,6 +50,8 @@ export const AdminInventoryTable: React.FC<AdminInventoryTableProps> = ({
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [stockFilter, setStockFilter] = useState('all');
   const [deletingProductId, setDeletingProductId] = useState<string | null>(null);
+  const [dragIdx, setDragIdx] = useState<number | null>(null);
+  const [overIdx, setOverIdx] = useState<number | null>(null);
 
   // Local draft state for quick-editing stock and price
   const [draftRow, setDraftRow] = useState<{
@@ -121,7 +126,14 @@ export const AdminInventoryTable: React.FC<AdminInventoryTableProps> = ({
     reader.readAsText(file);
   };
 
-  const filteredProducts = (products || []).filter((p) => {
+  // Display order follows sortOrder (drag-to-reorder writes it); products
+  // without one keep their relative order at the end.
+  const sortedProducts = [...(products || [])].sort(
+    (a, b) =>
+      (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER)
+  );
+
+  const filteredProducts = sortedProducts.filter((p) => {
     if (!p) return false;
     const title = (p.title || '').toLowerCase();
     const code = (p.code || '').toLowerCase();
@@ -136,6 +148,21 @@ export const AdminInventoryTable: React.FC<AdminInventoryTableProps> = ({
   });
 
   const categories = Array.from(new Set((products || []).map((p) => p.category).filter(Boolean)));
+
+  // Dragging only makes sense on the full, unfiltered list.
+  const canDrag = !searchQuery.trim() && categoryFilter === 'all' && stockFilter === 'all';
+
+  const handleDrop = (targetIdx: number) => {
+    if (dragIdx === null || dragIdx === targetIdx) return;
+    const next = [...filteredProducts];
+    const [moved] = next.splice(dragIdx, 1);
+    next.splice(targetIdx, 0, moved);
+    next.forEach((prod, idx) => {
+      const order = idx * 10;
+      if (prod.sortOrder !== order) updateProduct(prod.id, { sortOrder: order });
+    });
+    showToast('ترتیب نمایش محصولات ذخیره شد.');
+  };
 
   return (
     <div className="space-y-6" dir="rtl">
@@ -273,11 +300,17 @@ export const AdminInventoryTable: React.FC<AdminInventoryTableProps> = ({
       </div>
 
       {/* Central Database Table with Fast Inline Price & Stock Edit */}
+      <p className="text-[11px] text-slate-500">
+        {canDrag
+          ? 'برای تغییر ترتیب نمایش محصولات در سایت، ردیف‌ها را با دستگیرهٔ سمت راست بکشید. ستاره یعنی محصول منتخب صفحه اصلی.'
+          : 'برای جابه‌جایی ترتیب محصولات، جستجو و فیلترها را پاک کنید.'}
+      </p>
       <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full text-right border-collapse text-xs">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold">
+                <th className="py-3.5 px-2 w-8" title="کشیدن برای جابه‌جایی ترتیب"></th>
                 <th className="py-3.5 px-4">کالا و کد انبار</th>
                 <th className="py-3.5 px-4">دسته‌بندی</th>
                 <th className="py-3.5 px-4">قیمت مصوب (تومان)</th>
@@ -290,12 +323,12 @@ export const AdminInventoryTable: React.FC<AdminInventoryTableProps> = ({
             <tbody className="divide-y divide-slate-100">
               {filteredProducts.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-slate-400 text-xs">
+                  <td colSpan={8} className="py-12 text-center text-slate-400 text-xs">
                     هیچ کالایی با فیلترهای انتخابی در پایگاه داده یافت نشد.
                   </td>
                 </tr>
               ) : (
-                filteredProducts.map((product) => {
+                filteredProducts.map((product, rowIdx) => {
                   const draft = draftRow[product.id];
                   const currentStock = draft?.stock !== undefined ? draft.stock : product.stock ?? 10;
                   const currentStatus = draft?.stockStatus !== undefined ? draft.stockStatus : product.stockStatus ?? 'in_stock';
@@ -305,10 +338,41 @@ export const AdminInventoryTable: React.FC<AdminInventoryTableProps> = ({
                   return (
                     <tr
                       key={product.id}
+                      draggable={canDrag}
+                      onDragStart={(e) => {
+                        setDragIdx(rowIdx);
+                        e.dataTransfer.effectAllowed = 'move';
+                      }}
+                      onDragOver={(e) => {
+                        if (!canDrag) return;
+                        e.preventDefault();
+                        setOverIdx(rowIdx);
+                      }}
+                      onDragLeave={() => setOverIdx((v) => (v === rowIdx ? null : v))}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        handleDrop(rowIdx);
+                        setDragIdx(null);
+                        setOverIdx(null);
+                      }}
+                      onDragEnd={() => {
+                        setDragIdx(null);
+                        setOverIdx(null);
+                      }}
                       className={`hover:bg-slate-50/80 transition-colors ${
                         isModified ? 'bg-amber-50/40' : ''
+                      } ${dragIdx === rowIdx ? 'opacity-50' : ''} ${
+                        overIdx === rowIdx && dragIdx !== null && dragIdx !== rowIdx
+                          ? 'outline outline-2 -outline-offset-2 outline-indigo-400'
+                          : ''
                       }`}
                     >
+                      {/* Drag handle */}
+                      <td className="py-3.5 px-2 text-slate-300">
+                        <GripVertical
+                          className={`w-4 h-4 ${canDrag ? 'cursor-grab text-slate-400' : ''}`}
+                        />
+                      </td>
                       {/* Product details */}
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-3">
@@ -325,8 +389,14 @@ export const AdminInventoryTable: React.FC<AdminInventoryTableProps> = ({
                             )}
                           </div>
                           <div>
-                            <span className="font-bold text-slate-900 block line-clamp-1">
-                              {product.title}
+                            <span className="font-bold text-slate-900 flex items-center gap-1.5">
+                              <span className="line-clamp-1">{product.title}</span>
+                              {product.featured && (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-1.5 py-0.5 shrink-0">
+                                  <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
+                                  منتخب
+                                </span>
+                              )}
                             </span>
                             <div className="flex items-center gap-2 mt-0.5">
                               <span className="font-mono text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded border border-slate-200">
@@ -452,6 +522,26 @@ export const AdminInventoryTable: React.FC<AdminInventoryTableProps> = ({
                                 <span>ذخیره</span>
                               </button>
                             )}
+
+                            <button
+                              onClick={() =>
+                                updateProduct(product.id, { featured: !product.featured })
+                              }
+                              className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                                product.featured
+                                  ? 'text-amber-500 bg-amber-50 hover:bg-amber-100'
+                                  : 'text-slate-300 hover:text-amber-500 hover:bg-amber-50'
+                              }`}
+                              title={
+                                product.featured
+                                  ? 'حذف از محصولات منتخب صفحه اصلی'
+                                  : 'افزودن به محصولات منتخب صفحه اصلی'
+                              }
+                            >
+                              <Star
+                                className={`w-4 h-4 ${product.featured ? 'fill-amber-500' : ''}`}
+                              />
+                            </button>
 
                             <button
                               onClick={() => onEditProduct(product)}

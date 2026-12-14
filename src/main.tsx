@@ -17,7 +17,14 @@ import '@fontsource/montserrat/latin-600.css';
 import '@fontsource/montserrat/latin-700.css';
 import './index.css';
 
-createRoot(document.getElementById('root')!).render(
+const rootEl = document.getElementById('root')!;
+// The server injects a skeleton/SEO snapshot into #root; clear it before
+// mounting so React replaces it cleanly instead of flashing raw text
+// alongside (or hydrating against) the app.
+rootEl.replaceChildren();
+rootEl.setAttribute('aria-busy', 'false');
+
+createRoot(rootEl).render(
   <StrictMode>
     <App />
   </StrictMode>,

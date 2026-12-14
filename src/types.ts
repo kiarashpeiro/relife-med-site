@@ -46,6 +46,15 @@ export interface Product {
     title: string;
     description: string;
   }[];
+  // v3: rich content, ordering & SEO
+  slug?: string;
+  gallery?: string[];
+  tags?: string[];
+  featured?: boolean;
+  sortOrder?: number;
+  specTable?: { label: string; value: string }[];
+  seoTitle?: string;
+  seoDescription?: string;
 }
 
 export interface TimelineEvent {
@@ -119,6 +128,37 @@ export interface BrandConfig {
   storyImage: string;
   // Global Announcements
   announcement: AnnouncementConfig;
+  // v3: editable homepage sections, trust content, FAQ, about story, category SEO
+  homeSections?: HomeSection[];
+  certificates?: CertificateItem[];
+  partners?: PartnerItem[];
+  testimonials?: TestimonialItem[];
+  faqs?: FaqItem[];
+  about?: AboutContent;
+  categorySeo?: Record<string, { title?: string; description?: string }>;
+}
+
+export interface HomeSection {
+  id: string;
+  type: 'hero' | 'featured' | 'categories' | 'story' | 'certificates' | 'testimonials' | 'faq' | 'cta';
+  enabled: boolean;
+  title?: string;
+  subtitle?: string;
+  body?: string;
+  image?: string;
+}
+export interface CertificateItem { id: string; title: string; issuer?: string; year?: string; image?: string; description?: string; }
+export interface PartnerItem { id: string; name: string; logo?: string; }
+export interface TestimonialItem { id: string; name: string; role?: string; text: string; }
+export interface FaqItem { question: string; answer: string; }
+export interface AboutContent {
+  heading?: string;
+  intro?: string;
+  mission?: string;
+  vision?: string;
+  image?: string;
+  values?: { title: string; text: string }[];
+  stats?: { value: string; label: string }[];
 }
 
 export interface SecurityAuditLog {

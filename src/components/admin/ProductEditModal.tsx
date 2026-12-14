@@ -16,7 +16,15 @@ import {
   Info,
   CheckCircle2,
   HelpCircle,
+  Images,
+  Star,
+  Eye,
+  EyeOff,
+  ChevronUp,
+  ChevronDown,
 } from 'lucide-react';
+import { Toggle, readImageFile } from './adminShared';
+import { AdminPreview } from './AdminPreview';
 
 interface ProductEditModalProps {
   isOpen: boolean;
@@ -26,7 +34,7 @@ interface ProductEditModalProps {
   allProductsCount: number;
 }
 
-type TabKey = 'general' | 'specs' | 'catalog' | 'video';
+type TabKey = 'general' | 'specs' | 'catalog' | 'video' | 'rich';
 
 export const ProductEditModal: React.FC<ProductEditModalProps> = ({
   isOpen,
@@ -153,6 +161,19 @@ export const ProductEditModal: React.FC<ProductEditModalProps> = ({
   );
 
   const [imageError, setImageError] = useState('');
+
+  // v3: gallery, spec table, tags, featured, slug & SEO
+  const [gallery, setGallery] = useState<string[]>(product?.gallery ? [...product.gallery] : []);
+  const [specTable, setSpecTable] = useState<{ label: string; value: string }[]>(
+    product?.specTable ? product.specTable.map((r) => ({ ...r })) : []
+  );
+  const [tagsText, setTagsText] = useState((product?.tags || []).join('، '));
+  const [featured, setFeatured] = useState<boolean>(product?.featured ?? false);
+  const [slug, setSlug] = useState(product?.slug || '');
+  const [seoTitle, setSeoTitle] = useState(product?.seoTitle || '');
+  const [seoDescription, setSeoDescription] = useState(product?.seoDescription || '');
+  const [galleryError, setGalleryError] = useState('');
+  const [showPreview, setShowPreview] = useState(false);
 
   // Hosts the server accepts for linked images (keep in sync with IMAGE_HOSTS in server/validate.mjs)
   const ALLOWED_IMAGE_HOSTS = ['images.unsplash.com', 'i.ibb.co', 'i.postimg.cc'];
@@ -320,6 +341,21 @@ export const ProductEditModal: React.FC<ProductEditModalProps> = ({
       return;
     }
 
+    const cleanGallery = gallery.map((g) => g.trim()).filter(Boolean).slice(0, 12);
+    const badGallery = cleanGallery.find((g) => imageLinkProblem(g));
+    if (badGallery) {
+      setActiveTab('rich');
+      setGalleryError(imageLinkProblem(badGallery));
+      return;
+    }
+    const cleanSlug = slug.trim().toLowerCase();
+    if (cleanSlug && !/^[a-z0-9-]{1,80}$/.test(cleanSlug)) {
+      setActiveTab('rich');
+      setGalleryError('اسلاگ (نشانی صفحه محصول) فقط می‌تواند حروف کوچک انگلیسی، عدد و خط تیره داشته باشد.');
+      return;
+    }
+    setGalleryError('');
+
     const parseLines = (text: string) =>
       text
         .split('\n')
@@ -379,6 +415,17 @@ export const ProductEditModal: React.FC<ProductEditModalProps> = ({
       specs,
       pdfPages,
       videoSteps,
+      slug: cleanSlug || undefined,
+      gallery: cleanGallery,
+      tags: tagsText.split(/[،,\n]/).map((t) => t.trim()).filter(Boolean).slice(0, 20),
+      featured,
+      sortOrder: product?.sortOrder,
+      specTable: specTable
+        .map((r) => ({ label: r.label.trim(), value: r.value.trim() }))
+        .filter((r) => r.label || r.value)
+        .slice(0, 40),
+      seoTitle: seoTitle.trim() || undefined,
+      seoDescription: seoDescription.trim() || undefined,
     };
 
     onSave(productPayload);
@@ -389,7 +436,7 @@ export const ProductEditModal: React.FC<ProductEditModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in"
       dir="rtl"
     >
-      <div className="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[94vh]">
+      <div className={`relative w-full ${showPreview ? 'max-w-6xl' : 'max-w-4xl'} bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[94vh] transition-all`}>
         {/* Modal Header */}
         <div className="flex items-center justify-between px-6 py-4 bg-slate-900 text-white">
           <div className="flex items-center gap-3">
@@ -410,12 +457,22 @@ export const ProductEditModal: React.FC<ProductEditModalProps> = ({
               </p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowPreview((v) => !v)}
+              className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5"
+            >
+              {showPreview ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              پیش‌نمایش زنده
+            </button>
+            <button
+              onClick={onClose}
+              className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* Modal Tabs Header */}
@@ -477,10 +534,28 @@ export const ProductEditModal: React.FC<ProductEditModalProps> = ({
               {videoSteps.length} گام
             </span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('rich')}
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+              activeTab === 'rich'
+                ? 'bg-white text-[var(--color-primary,#3F51B5)] shadow-xs border border-slate-200'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+            }`}
+          >
+            <Images className="w-4 h-4 text-amber-600" />
+            <span>گالری، جدول مشخصات و سئو</span>
+            {featured && <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />}
+            <span className="text-[10px] px-1.5 py-0.2 bg-amber-100 text-amber-800 rounded-full font-mono">
+              {gallery.filter(Boolean).length} عکس
+            </span>
+          </button>
         </div>
 
         {/* Modal Body & Forms */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5 text-xs">
+        <div className="flex-1 flex min-h-0">
+        <form onSubmit={handleSubmit} className="flex-1 min-w-0 overflow-y-auto p-6 space-y-5 text-xs">
           {/* TAB 1: General & Inventory */}
           {activeTab === 'general' && (
             <div className="space-y-4 animate-fade-in">
@@ -1134,6 +1209,293 @@ export const ProductEditModal: React.FC<ProductEditModalProps> = ({
             </div>
           )}
 
+
+          {/* TAB 5: Gallery, spec table, tags, featured, slug & SEO */}
+          {activeTab === 'rich' && (
+            <div className="space-y-5 animate-fade-in">
+              <div className="p-4 bg-amber-50/70 border border-amber-200 rounded-2xl flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <Star className={`w-5 h-5 ${featured ? 'fill-amber-500 text-amber-500' : 'text-slate-400'}`} />
+                  <div>
+                    <p className="font-bold text-amber-950">محصول منتخب صفحه اصلی</p>
+                    <p className="text-[11px] text-amber-800">محصول‌های منتخب در بخش «محصولات منتخب» صفحه اصلی نمایش داده می‌شوند.</p>
+                  </div>
+                </div>
+                <Toggle checked={featured} onChange={setFeatured} label={featured ? 'منتخب است' : 'منتخب نیست'} />
+              </div>
+
+              {/* Gallery */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h4 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                      <Images className="w-4 h-4 text-amber-600" />
+                      گالری عکس‌های محصول
+                    </h4>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      عکس‌های اضافه کنار عکس اصلی در صفحه محصول نشان داده می‌شوند (حداکثر ۱۲ عکس). ترتیب با دکمه‌های بالا/پایین عوض می‌شود.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <label className="px-3 py-1.5 bg-[var(--color-primary,#3F51B5)] hover:bg-[#303F9F] text-white rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap">
+                      بارگذاری چند عکس
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        multiple
+                        className="hidden"
+                        onChange={(e) => {
+                          const files: File[] = e.target.files ? Array.from(e.target.files) : [];
+                          e.target.value = '';
+                          setGalleryError('');
+                          files.slice(0, Math.max(0, 12 - gallery.length)).forEach((file) =>
+                            readImageFile(
+                              file,
+                              (dataUrl) => setGallery((prev) => [...prev, dataUrl].slice(0, 12)),
+                              setGalleryError
+                            )
+                          );
+                        }}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      disabled={gallery.length >= 12}
+                      onClick={() => setGallery([...gallery, ''])}
+                      className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> افزودن لینک عکس
+                    </button>
+                  </div>
+                </div>
+                {galleryError && (
+                  <p className="text-[11px] text-rose-600 leading-relaxed">{galleryError}</p>
+                )}
+                {gallery.length === 0 && (
+                  <p className="text-xs text-slate-400">هنوز عکسی به گالری اضافه نشده است؛ فقط عکس اصلی نمایش داده می‌شود.</p>
+                )}
+                <div className="space-y-2">
+                  {gallery.map((src, idx) => (
+                    <div key={idx} className="flex items-center gap-2 p-2 bg-slate-50 rounded-xl border border-slate-200">
+                      <span className="font-mono text-[11px] text-slate-400 w-5 text-center">{idx + 1}</span>
+                      {src && !imageLinkProblem(src) ? (
+                        <img src={src} alt="" className="w-12 h-12 rounded-lg object-cover border border-slate-200 shrink-0" />
+                      ) : (
+                        <span className="w-12 h-12 rounded-lg bg-slate-100 border border-dashed border-slate-300 shrink-0 flex items-center justify-center text-slate-400">
+                          <Images className="w-4 h-4" />
+                        </span>
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <input
+                          type="text"
+                          dir="ltr"
+                          value={src.startsWith('data:') ? '' : src}
+                          onChange={(e) => {
+                            setGalleryError('');
+                            setGallery(gallery.map((g, i) => (i === idx ? e.target.value : g)));
+                          }}
+                          placeholder={src.startsWith('data:') ? 'عکس از دستگاه بارگذاری شد' : 'https://i.ibb.co/...'}
+                          className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-mono text-left"
+                        />
+                        {src && imageLinkProblem(src) && (
+                          <span className="text-[11px] text-rose-600 mt-0.5 block leading-relaxed">{imageLinkProblem(src)}</span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => {
+                            const next = [...gallery];
+                            [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+                            setGallery(next);
+                          }}
+                          className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg cursor-pointer disabled:opacity-30"
+                          title="انتقال به بالا"
+                        >
+                          <ChevronUp className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === gallery.length - 1}
+                          onClick={() => {
+                            const next = [...gallery];
+                            [next[idx + 1], next[idx]] = [next[idx], next[idx + 1]];
+                            setGallery(next);
+                          }}
+                          className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg cursor-pointer disabled:opacity-30"
+                          title="انتقال به پایین"
+                        >
+                          <ChevronDown className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setGallery(gallery.filter((_, i) => i !== idx))}
+                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
+                          title="حذف عکس"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Spec table */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h4 className="font-bold text-slate-900 text-sm">جدول مشخصات (ردیف‌های آزاد)</h4>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      هر ردیف یک «عنوان: مقدار» است؛ مثل «جنس بدنه: پلیمر درجه پزشکی». در صفحه محصول به صورت جدول نمایش داده می‌شود.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={specTable.length >= 40}
+                    onClick={() => setSpecTable([...specTable, { label: '', value: '' }])}
+                    className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> افزودن ردیف
+                  </button>
+                </div>
+                {specTable.length === 0 && (
+                  <p className="text-xs text-slate-400">جدول مشخصات خالی است.</p>
+                )}
+                <div className="space-y-2">
+                  {specTable.map((row, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={row.label}
+                        onChange={(e) =>
+                          setSpecTable(specTable.map((r, i) => (i === idx ? { ...r, label: e.target.value } : r)))
+                        }
+                        placeholder="عنوان (مثال: وزن)"
+                        className="w-2/5 px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold"
+                      />
+                      <input
+                        type="text"
+                        value={row.value}
+                        onChange={(e) =>
+                          setSpecTable(specTable.map((r, i) => (i === idx ? { ...r, value: e.target.value } : r)))
+                        }
+                        placeholder="مقدار (مثال: ۱۸۰ گرم)"
+                        className="flex-1 px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs"
+                      />
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        onClick={() => {
+                          const next = [...specTable];
+                          [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+                          setSpecTable(next);
+                        }}
+                        className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg cursor-pointer disabled:opacity-30"
+                        title="انتقال به بالا"
+                      >
+                        <ChevronUp className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === specTable.length - 1}
+                        onClick={() => {
+                          const next = [...specTable];
+                          [next[idx + 1], next[idx]] = [next[idx], next[idx + 1]];
+                          setSpecTable(next);
+                        }}
+                        className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg cursor-pointer disabled:opacity-30"
+                        title="انتقال به پایین"
+                      >
+                        <ChevronDown className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSpecTable(specTable.filter((_, i) => i !== idx))}
+                        className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
+                        title="حذف ردیف"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Tags, slug, SEO */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">برچسب‌ها (با ویرگول جدا کنید)</label>
+                  <input
+                    type="text"
+                    value={tagsText}
+                    onChange={(e) => setTagsText(e.target.value)}
+                    placeholder="مثال: آتل مچ، توانبخشی، پس از جراحی"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">اسلاگ — نشانی صفحه محصول (اختیاری)</label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={slug}
+                      onChange={(e) => setSlug(e.target.value)}
+                      placeholder="e.g. wrist-splint-pro"
+                      className="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono text-left"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSlug(
+                          (titleEn || code)
+                            .toLowerCase()
+                            .replace(/[^a-z0-9]+/g, '-')
+                            .replace(/^-+|-+$/g, '')
+                            .slice(0, 80)
+                        )
+                      }
+                      className="px-3 py-2 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 cursor-pointer whitespace-nowrap"
+                    >
+                      ساخت خودکار
+                    </button>
+                  </div>
+                  <span className="text-[10px] text-slate-500 mt-0.5 block">
+                    فقط حروف کوچک انگلیسی، عدد و خط تیره. خالی بماند، نشانی پیش‌فرض استفاده می‌شود.
+                  </span>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    عنوان سئو <span className="font-normal text-slate-400">({seoTitle.length}/۲۰۰ نویسه)</span>
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={200}
+                    value={seoTitle}
+                    onChange={(e) => setSeoTitle(e.target.value)}
+                    placeholder="خالی = نام محصول"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    توضیح سئو <span className="font-normal text-slate-400">({seoDescription.length}/۴۰۰ نویسه)</span>
+                  </label>
+                  <textarea
+                    rows={2}
+                    maxLength={400}
+                    value={seoDescription}
+                    onChange={(e) => setSeoDescription(e.target.value)}
+                    placeholder="خالی = شرح کوتاه محصول"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs leading-relaxed"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Modal Footer Actions */}
           <div className="pt-4 border-t border-slate-200 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-slate-500 text-xs">
@@ -1159,6 +1521,21 @@ export const ProductEditModal: React.FC<ProductEditModalProps> = ({
             </div>
           </div>
         </form>
+        {showPreview && (
+          <div className="hidden lg:block w-[440px] shrink-0 overflow-y-auto p-4 bg-slate-50 border-r border-slate-200">
+            <AdminPreview
+              mode="product"
+              productDraft={{
+                title, titleEn, code, mainCategory: mainCategory as Product['mainCategory'],
+                category, shortDesc, fullDesc, image, gallery: gallery.filter(Boolean),
+                price, isPriceOnInquiry, stockStatus, featured, slug,
+                tags: tagsText.split(/[،,\n]/).map((t) => t.trim()).filter(Boolean),
+                specTable, seoTitle, seoDescription,
+              }}
+            />
+          </div>
+        )}
+        </div>
       </div>
     </div>
   );

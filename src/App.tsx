@@ -43,7 +43,7 @@ function MainAppContent() {
     const r = parseLocation();
     setTab(r.tab);
     setProductCategory(r.category);
-    const p = r.productId ? products.find(x => x.id === r.productId) || null : null;
+    const p = r.productId ? products.find(x => x.id === r.productId) || products.find(x => x.slug && x.slug === r.productId) || null : null;
     setSelectedProductForSpec(p);
     if (p && r.open === 'catalog') setSelectedProductForPdf(p);
     if (p && r.open === 'video') setSelectedProductForVideo(p);
@@ -55,7 +55,7 @@ function MainAppContent() {
     if (routeAppliedRef.current) return;
     const r = parseLocation();
     // Apply once; for a product URL wait until that product is loaded (admin edits must not reset the view)
-    if (!r.productId || products.some(x => x.id === r.productId)) {
+    if (!r.productId || products.some(x => x.id === r.productId || (x.slug && x.slug === r.productId))) {
       applyRoute();
       routeAppliedRef.current = true;
     }
@@ -65,6 +65,38 @@ function MainAppContent() {
     window.addEventListener('popstate', applyRoute);
     return () => window.removeEventListener('popstate', applyRoute);
   }, [applyRoute]);
+
+  // Scroll-reveal utility: fade/slide [data-reveal] elements in as they
+  // enter the viewport. A MutationObserver picks up nodes added by page
+  // switches, filtering and async data. Reduced motion shows all at once.
+  useEffect(() => {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced || !('IntersectionObserver' in window)) {
+      document.querySelectorAll('[data-reveal]').forEach(el => el.classList.add('is-visible'));
+      return;
+    }
+    const io = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          io.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
+    const watch = (root: ParentNode) =>
+      root.querySelectorAll('[data-reveal]:not(.is-visible)').forEach(el => io.observe(el));
+    watch(document);
+    const mo = new MutationObserver(mutations => {
+      mutations.forEach(m => m.addedNodes.forEach(node => {
+        if (node instanceof HTMLElement) {
+          if (node.matches('[data-reveal]')) io.observe(node);
+          watch(node);
+        }
+      }));
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+    return () => { io.disconnect(); mo.disconnect(); };
+  }, []);
 
   // Global Keyboard Shortcut: Ctrl + A (or Cmd + A on Mac) to enter the Admin Panel
   useEffect(() => {
@@ -104,7 +136,7 @@ function MainAppContent() {
 
   const handleOpenSpec = (product: Product) => {
     setSelectedProductForSpec(product);
-    navigate(pathFor({ tab: currentTab, productId: product.id }));
+    navigate(pathFor({ tab: currentTab, productId: product.id, productSlug: product.slug?.trim() || undefined }));
   };
 
   const closeSpec = () => {
@@ -120,7 +152,7 @@ function MainAppContent() {
   const handleSelectProductFromSearch = (product: Product) => handleOpenSpec(product);
 
   return (
-    <div className="min-h-screen bg-[var(--color-bg,#F8FAFC)] text-[var(--color-dark,#212121)] flex flex-col font-fa selection:bg-[var(--color-primary,#3F51B5)] selection:text-white relative" dir="rtl">
+    <div className="min-h-screen bg-[var(--color-bg,#f7fafb)] text-[var(--color-dark,#1e2a32)] flex flex-col font-fa selection:bg-[var(--color-primary,#2f6f8f)] selection:text-white relative" dir="rtl">
       {/* Toast Notification Banner */}
       {toastMessage && (
         <div className="fixed bottom-6 right-6 z-50 max-w-md bg-slate-900/95 text-white backdrop-blur-md px-5 py-3.5 rounded-xl shadow-2xl border border-slate-700 flex items-center gap-3 animate-fade-in text-sm">
@@ -149,6 +181,7 @@ function MainAppContent() {
 
       {/* Main Page Content */}
       <main className="flex-1">
+        <div key={currentTab} className="page-fade">
         {currentTab === 'home' && (
           <HomePage
             onNavigateTab={(tab) => {
@@ -199,6 +232,7 @@ function MainAppContent() {
             onOpenSpec={handleOpenSpec}
           />
         )}
+        </div>
       </main>
 
       {/* Footer matching clinical tech aesthetic */}

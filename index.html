@@ -7,10 +7,32 @@
     <meta name="description" content="Relife med - پیشگام در ساخت ربات‌های پیشرفته توانبخشی، تجهیزات ارتوپدی و آتل‌های هوشمند، و راهکارهای نوین زخم‌تراپی" />
     <meta property="og:title" content="Relife med | سامانه نوآورانه تجهیزات پزشکی و توانبخشی" />
     <meta property="og:description" content="Relife med - طراحی و تولید اسکلت‌های بیرونی رباتیک، آتل‌های ارتوپدی پیشرفته و سیستم‌های هوشمند زخم‌تراپی" />
+    <!-- Instant shell: styles must apply before the CSS bundle loads, so they live here.
+         .sr-only hides the server prerender visually (no raw-text flash) while keeping
+         it in the DOM for crawlers; React replaces #root's children on mount.
+         Keep the skeleton markup in sync with SKELETON in server/seo.mjs. -->
+    <style>
+      .sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap;border:0}
+      .app-skeleton{max-width:72rem;margin:0 auto;padding:1rem}
+      .app-skeleton .sk{background:#e2e8f0;border-radius:.75rem;animation:sk-pulse 1.4s ease-in-out infinite}
+      .app-skeleton .sk-bar{height:3.5rem;margin-bottom:1.5rem}
+      .app-skeleton .sk-hero{height:16rem;margin-bottom:1.5rem}
+      .app-skeleton .sk-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:1rem}
+      .app-skeleton .sk-card{height:9rem}
+      @keyframes sk-pulse{0%,100%{opacity:1}50%{opacity:.45}}
+      @media (prefers-color-scheme:dark){body{background:#0f172a}.app-skeleton .sk{background:#1e293b}}
+      @media (prefers-reduced-motion:reduce){.app-skeleton .sk{animation:none}}
+    </style>
   </head>
   <body class="bg-[#F8FAFC] text-[#212121] antialiased font-sans selection:bg-[#3F51B5] selection:text-white">
-    <div id="root"></div>
+    <div id="root">
+      <div class="app-skeleton" aria-hidden="true">
+        <div class="sk sk-bar"></div>
+        <div class="sk sk-hero"></div>
+        <div class="sk-row"><div class="sk sk-card"></div><div class="sk sk-card"></div><div class="sk sk-card"></div></div>
+      </div>
+      <div data-prerender-slot></div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-

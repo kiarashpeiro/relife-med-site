@@ -5,6 +5,7 @@ import { AdminSecurityTab } from '../components/admin/AdminSecurityTab';
 import { AdminBrandingTab } from '../components/admin/AdminBrandingTab';
 import { AdminInventoryTable } from '../components/admin/AdminInventoryTable';
 import { ProductEditModal } from '../components/admin/ProductEditModal';
+import { AdminContentTab } from '../components/admin/AdminContentTab';
 import {
   Shield,
   ShieldCheck,
@@ -30,7 +31,8 @@ import {
   Activity,
   Layers,
   HeartHandshake,
-  Cpu
+  Cpu,
+  LayoutTemplate
 } from 'lucide-react';
 
 interface AdminPageProps {
@@ -54,6 +56,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigateTab, onOpenSpec 
     rateLimitCountdown,
     toastMessage,
     showToast,
+    saveStatus,
   } = useApp();
 
   // Login Gate State
@@ -63,7 +66,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigateTab, onOpenSpec 
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
   // Active Admin Tab
-  const [activeTab, setActiveTab] = useState<'branding' | 'products' | 'inquiries' | 'security' | 'stats'>('branding');
+  const [activeTab, setActiveTab] = useState<'branding' | 'content' | 'products' | 'inquiries' | 'security' | 'stats'>('branding');
 
   // Inquiries filter states
   const [inquirySearch, setInquirySearch] = useState('');
@@ -253,6 +256,23 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigateTab, onOpenSpec 
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
                     احراز هویت فعال
                   </span>
+                  {saveStatus !== 'idle' && (
+                    <span
+                      className={`text-xs px-2.5 py-0.5 rounded-full font-bold border ${
+                        saveStatus === 'saving'
+                          ? 'bg-amber-50 text-amber-800 border-amber-200'
+                          : saveStatus === 'saved'
+                          ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                          : 'bg-rose-50 text-rose-800 border-rose-200'
+                      }`}
+                    >
+                      {saveStatus === 'saving'
+                        ? 'در حال ذخیره روی سرور…'
+                        : saveStatus === 'saved'
+                        ? 'ذخیره شد ✓'
+                        : 'خطا در ذخیره!'}
+                    </span>
+                  )}
                 </div>
                 <p className="text-xs sm:text-sm text-slate-500 mt-1">
                   پایش یکپارچه متون، تصاویر، رنگ‌ها، انبار مرکزی کالا، استعلام‌ها و آزمون‌های نفوذپذیری
@@ -291,6 +311,18 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigateTab, onOpenSpec 
             >
               <Sliders className="w-4 h-4" />
               <span>هویت برند، متن‌ها، پالت رنگ و عکس‌ها (CMS)</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('content')}
+              className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                activeTab === 'content'
+                  ? 'bg-[var(--color-primary,#3F51B5)] text-white shadow-sm'
+                  : 'bg-slate-50 text-slate-600 hover:bg-slate-100 border border-slate-200'
+              }`}
+            >
+              <LayoutTemplate className="w-4 h-4" />
+              <span>صفحه اصلی و محتوای سایت</span>
             </button>
 
             <button
@@ -345,6 +377,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigateTab, onOpenSpec 
 
         {/* Tab 1: Global Brand & CMS */}
         {activeTab === 'branding' && <AdminBrandingTab />}
+
+        {/* Tab 1.5: Homepage sections & site content (v3) */}
+        {activeTab === 'content' && <AdminContentTab />}
 
         {/* Tab 2: Central Database for Products, Inventory and Pricing */}
         {activeTab === 'products' && (

@@ -92,12 +92,12 @@ export const DEFAULT_BRAND: BrandConfig = {
   address: COMPANY_INFO.address,
   workingHours: COMPANY_INFO.workingHours,
   colors: {
-    primary: '#3F51B5',
-    primaryHover: '#303F9F',
-    cyan: '#0BCCEC',
-    accent: '#00E676',
-    dark: '#212121',
-    background: '#F8FAFC',
+    primary: '#2F6F8F',
+    primaryHover: '#245A75',
+    cyan: '#3A7CA5',
+    accent: '#2E9E7B',
+    dark: '#1E2A32',
+    background: '#F7FAFB',
   },
   heroHeadline: 'فناوری پزشکی و سامانه‌های رباتیک توانبخشی پیشرفته',
   heroSubheadline: 'پیشگام در تولید ارگونومیک‌ترین آتل‌های بیو-آداپتیو، سیستم‌های هوشمند درمان زخم و ربات‌های فیزیوتراپی اندام با بالاترین استانداردهای ایمنی بالینی',
@@ -113,6 +113,33 @@ export const DEFAULT_BRAND: BrandConfig = {
     linkTab: 'products',
     type: 'highlight',
   },
+  homeSections: [
+    { id: 'hero', type: 'hero', enabled: true },
+    { id: 'featured', type: 'featured', enabled: true, title: 'محصولات منتخب' },
+    { id: 'categories', type: 'categories', enabled: true, title: 'دسته‌بندی محصولات' },
+    { id: 'story', type: 'story', enabled: true },
+    { id: 'certificates', type: 'certificates', enabled: true, title: 'گواهی‌ها و استانداردها' },
+    { id: 'testimonials', type: 'testimonials', enabled: true, title: 'نظر همکاران بالینی' },
+    { id: 'faq', type: 'faq', enabled: true, title: 'پرسش‌های متداول' },
+    { id: 'cta', type: 'cta', enabled: true, title: 'برای استعلام و مشاوره با ما در تماس باشید' },
+  ],
+  certificates: [],
+  partners: [],
+  testimonials: [],
+  faqs: [],
+  about: {
+    heading: 'ریلایف؛ مهندسی برای بازگشت به زندگی',
+    intro: 'ریلایف در تقاطع مهندسی پزشکی، رباتیک توانبخشی و طراحی انسان‌محور شکل گرفته است؛ جایی که هر محصول از یک نیاز بالینی واقعی شروع می‌شود و با بازخورد درمانگران و بیماران کامل می‌شود.',
+    mission: 'ساختن تجهیزات توانبخشی و ارتوپدی دقیق، ایمن و در دسترس برای مراکز درمانی و بیماران.',
+    vision: 'مرجع منطقه‌ای فناوری‌های توانبخشی هوشمند با استانداردهای بین‌المللی.',
+    values: [
+      { title: 'ایمنی بیمار', text: 'هیچ قابلیتی جلوتر از ایمنی و شواهد بالینی قرار نمی‌گیرد.' },
+      { title: 'طراحی انسان‌محور', text: 'محصول با بیمار و درمانگر ساخته می‌شود، نه فقط برای آن‌ها.' },
+      { title: 'کیفیت قابل اندازه‌گیری', text: 'هر ادعا با آزمون، داده و مستندسازی پشتیبانی می‌شود.' },
+    ],
+    stats: [],
+  },
+  categorySeo: {},
 };
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -129,6 +156,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ...parsed,
           colors: { ...DEFAULT_BRAND.colors, ...(parsed.colors || {}) },
           announcement: { ...DEFAULT_BRAND.announcement, ...(parsed.announcement || {}) },
+          about: { ...DEFAULT_BRAND.about, ...(parsed.about || {}) },
         };
       }
       return DEFAULT_BRAND;
@@ -177,6 +205,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             ...data.brandConfig,
             colors: { ...DEFAULT_BRAND.colors, ...(data.brandConfig.colors || {}) },
             announcement: { ...DEFAULT_BRAND.announcement, ...(data.brandConfig.announcement || {}) },
+            about: { ...DEFAULT_BRAND.about, ...(data.brandConfig.about || {}) },
           });
         }
       })

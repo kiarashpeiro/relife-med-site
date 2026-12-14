@@ -1,46 +1,150 @@
 @import "tailwindcss";
 
+/* Relife v3 — cohesive medical identity ("splash" palette).
+   Brand colors arrive at runtime as CSS variables from AppContext;
+   the values below are the splash defaults used before/without them. */
+:root {
+  --color-primary: #2f6f8f;
+  --color-primary-hover: #245a75;
+  --color-cyan: #3a7ca5;
+  --color-cyan-light: #8fc3dc;
+  --color-accent: #2e9e7b;
+  --color-dark: #1e2a32;
+  --color-bg: #f7fafb;
+  --color-surface: #ffffff;
+  --color-surface-muted: #eff5f8;
+  --color-border: #d9e6ec;
+  --color-muted: #5b6b74;
+  --shadow-card: 0 1px 2px rgb(30 42 50 / 0.05), 0 8px 24px -12px rgb(47 111 143 / 0.18);
+  --shadow-lift: 0 2px 4px rgb(30 42 50 / 0.06), 0 20px 40px -16px rgb(47 111 143 / 0.32);
+}
+
 @layer base {
+  html { scroll-behavior: smooth; }
   body {
     font-family: 'Vazirmatn', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background-color: #F8FAFC;
-    color: #212121;
+    background-color: var(--color-bg);
+    color: var(--color-dark);
+    line-height: 1.75;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
   }
+  h1, h2, h3, h4 { line-height: 1.35; text-wrap: balance; }
+  p { text-wrap: pretty; }
+  ::selection { background: var(--color-primary); color: #fff; }
+  :focus-visible {
+    outline: 2px solid var(--color-cyan);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  img { background-color: var(--color-surface-muted); }
 }
 
-.font-brand {
-  font-family: 'Kanit', sans-serif;
+.font-brand, .font-serif-brand { font-family: 'Kanit', sans-serif; }
+.font-editorial, .font-sans-brand { font-family: 'Montserrat', system-ui, sans-serif; }
+.font-fa { font-family: 'Vazirmatn', system-ui, sans-serif; }
+
+/* Shared layout / typography rhythm */
+.rl-container { max-width: 80rem; margin-inline: auto; padding-inline: 1rem; }
+@media (min-width: 640px) { .rl-container { padding-inline: 1.5rem; } }
+@media (min-width: 1024px) { .rl-container { padding-inline: 2rem; } }
+.rl-section { padding-block: clamp(3rem, 7vw, 5.5rem); }
+.rl-eyebrow {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  font-size: 0.75rem; font-weight: 800; letter-spacing: 0.04em;
+  color: var(--color-primary); text-transform: uppercase;
+}
+.rl-eyebrow::before {
+  content: ""; width: 1.75rem; height: 2px; border-radius: 999px;
+  background: linear-gradient(to left, var(--color-accent), var(--color-cyan));
+}
+.rl-title { font-size: clamp(1.5rem, 3vw, 2.1rem); font-weight: 800; color: var(--color-dark); }
+.rl-lead { color: var(--color-muted); line-height: 1.9; }
+
+.rl-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 1rem;
+  box-shadow: var(--shadow-card);
+  transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+}
+.rl-card-hover:hover, .hover-lift:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-lift);
+  border-color: color-mix(in srgb, var(--color-cyan) 45%, var(--color-border));
+}
+.hover-lift { transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease; }
+
+.rl-btn-primary {
+  background: var(--color-primary); color: #fff;
+  transition: background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+  box-shadow: 0 10px 24px -12px rgb(47 111 143 / 0.65);
+}
+.rl-btn-primary:hover { background: var(--color-primary-hover); transform: translateY(-1px); }
+.rl-btn-primary:active { transform: translateY(0) scale(0.99); }
+
+.rl-chip {
+  display: inline-flex; align-items: center; gap: 0.3rem;
+  padding: 0.15rem 0.6rem; border-radius: 999px; font-size: 0.7rem; font-weight: 700;
+  background: var(--color-surface-muted); color: var(--color-primary-hover);
+  border: 1px solid var(--color-border);
 }
 
-.font-serif-brand {
-  font-family: 'Kanit', sans-serif;
+/* Scroll reveal (driven by the IntersectionObserver in App.tsx) */
+[data-reveal], .reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.65s ease, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+  will-change: opacity, transform;
+}
+[data-reveal].is-visible, .reveal.is-visible {
+  opacity: 1; transform: none; will-change: auto;
+}
+@media (scripting: none) {
+  [data-reveal], .reveal { opacity: 1; transform: none; }
 }
 
-.font-editorial {
-  font-family: 'Montserrat', sans-serif;
+@keyframes rl-fade-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.animate-fade-in { animation: rl-fade-in 0.35s ease both; }
+.page-fade { animation: rl-fade-in 0.4s ease both; }
+
+@keyframes rl-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+.rl-skeleton {
+  background: linear-gradient(90deg, var(--color-surface-muted) 25%, #e2eef3 50%, var(--color-surface-muted) 75%);
+  background-size: 200% 100%;
+  animation: rl-shimmer 1.4s ease-in-out infinite;
+  border-radius: 0.75rem;
 }
 
-.font-sans-brand {
-  font-family: 'Montserrat', system-ui, sans-serif;
-}
+/* FAQ accordion */
+.rl-faq-panel { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.35s ease; }
+.rl-faq-panel[data-open="true"] { grid-template-rows: 1fr; }
+.rl-faq-panel > div { overflow: hidden; }
 
-.font-fa {
-  font-family: 'Vazirmatn', system-ui, sans-serif;
-}
+/* Partner logos: quiet until hovered */
+.rl-partner-logo { filter: grayscale(1); opacity: 0.65; transition: filter 0.3s ease, opacity 0.3s ease; }
+.rl-partner-logo:hover { filter: none; opacity: 1; }
 
-/* Custom Clinical Tech Scrollbar */
-::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
-}
-::-webkit-scrollbar-track {
-  background: #F1F5F9;
-}
-::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
-  border-radius: 4px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #94A3B8;
-}
+/* Clinical scrollbar */
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: var(--color-surface-muted); }
+::-webkit-scrollbar-thumb { background: #b9d2de; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--color-cyan); }
 
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  [data-reveal], .reveal { opacity: 1; transform: none; }
+  .rl-card-hover:hover, .hover-lift:hover, .rl-btn-primary:hover { transform: none; }
+}

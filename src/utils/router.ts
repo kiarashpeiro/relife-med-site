@@ -13,7 +13,11 @@ export const slugForCategory = (fa: string) =>
 export interface Route {
   tab: PageTab;
   category?: string;
+  /** URL key from /products/<key>: a clean slug OR a legacy id, kept as-is.
+      App resolves it against both product.slug and product.id. */
   productId?: string;
+  /** Preferred clean slug for building links; falls back to productId. */
+  productSlug?: string;
   open?: 'catalog' | 'video';
 }
 
@@ -31,7 +35,8 @@ export function parseLocation(loc: Location = window.location): Route {
 }
 
 export function pathFor(route: Route): string {
-  if (route.productId) return `/products/${encodeURIComponent(route.productId)}`;
+  const key = route.productSlug || route.productId;
+  if (key) return `/products/${encodeURIComponent(key)}`;
   if (route.tab === 'products' && route.category) {
     const slug = slugForCategory(route.category);
     return slug ? `/category/${slug}` : '/products';

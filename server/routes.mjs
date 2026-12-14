@@ -4,7 +4,8 @@
 //   /                          home
 //   /products                  full catalogue
 //   /category/<slug>           product family (splints, wound-therapy, rehab-robotics)
-//   /products/<id>             product page
+//   /products/<slug-or-id>     product page (clean slug when set; id always resolves,
+//                              canonical points at the slug form)
 //   /catalog/<id>              QR: current catalogue of the product (302 to the file)
 //   /video/<id>                QR: current video of the product (302 to the video)
 //   /about, /contact
@@ -61,12 +62,25 @@ export function getBrand() {
     companyName: c.name || 'Relife med',
     legalName: c.legalName || '',
     phone: c.phone || '',
+    email: c.email || '',
+    salesEmail: c.salesEmail || '',
     address: c.address || '',
     ...(db.brandConfig || {}),
   };
 }
 
-export const findProduct = id => getProducts().find(p => p.id === id) || null;
-
-// Only the id is used in URLs; restrict it so it is always URL-safe
+// Only the id/slug is used in URLs; restrict both so they are always URL-safe.
+// Slug shape must match server/validate.mjs (sanitizeProduct).
 export const ID_RE = /^[A-Za-z0-9._-]{1,80}$/;
+export const SLUG_RE = /^[a-z0-9-]{1,80}$/;
+
+// Canonical URL key for a product: its clean slug when set (and valid), else the id.
+export const productKey = p => (p && SLUG_RE.test(p.slug || '') ? p.slug : p?.id);
+export const productPath = p => `/products/${encodeURIComponent(productKey(p))}`;
+
+// Resolve /products/<key> by id OR slug. Exact id wins so legacy printed/QR
+// addresses can never be hijacked by another product's slug.
+export function findProduct(key) {
+  const all = getProducts();
+  return all.find(p => p.id === key) || all.find(p => p.slug && p.slug === key) || null;
+}

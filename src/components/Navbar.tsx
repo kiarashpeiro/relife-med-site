@@ -32,17 +32,17 @@ export const Navbar: React.FC<NavbarProps> = ({
   ];
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs" dir="rtl">
+    <header className="sticky top-0 z-40 bg-white/92 backdrop-blur-md border-b border-[var(--color-border,#d9e6ec)] shadow-[0_6px_24px_-16px_rgb(47_111_143/0.45)]" dir="rtl">
       {/* Global Announcement Banner (Admin-controlled) */}
       {showAnnouncement && (
-        <div className="bg-[#212121] text-white py-2 px-4 border-b border-slate-700 text-xs sm:text-sm">
+        <div className="text-white py-2 px-4 text-xs sm:text-sm" style={{ background: 'linear-gradient(to left, var(--color-primary,#2f6f8f), var(--color-dark,#1e2a32))' }}>
           <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 overflow-hidden">
-              <span className="shrink-0 flex items-center justify-center p-1 bg-[var(--color-cyan,#0BCCEC)]/20 text-[var(--color-cyan,#0BCCEC)] rounded-md">
-                <Megaphone className="w-3.5 h-3.5 text-[var(--color-cyan,#0BCCEC)]" />
+              <span className="shrink-0 flex items-center justify-center p-1 bg-[var(--color-cyan,#3a7ca5)]/20 text-[var(--color-cyan-light,#8fc3dc)] rounded-md">
+                <Megaphone className="w-3.5 h-3.5 text-[var(--color-cyan-light,#8fc3dc)]" />
               </span>
               {announcement.badgeText && (
-                <span className="shrink-0 bg-[var(--color-primary,#3F51B5)] text-white px-2 py-0.5 rounded text-[11px] font-bold">
+                <span className="shrink-0 bg-[var(--color-primary,#2f6f8f)] text-white px-2 py-0.5 rounded text-[11px] font-bold">
                   {announcement.badgeText}
                 </span>
               )}
@@ -54,7 +54,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               {announcement.linkTab && announcement.linkText && (
                 <button
                   onClick={() => onTabChange(announcement.linkTab as PageTab)}
-                  className="hidden sm:inline-flex items-center gap-1 text-[var(--color-cyan,#0BCCEC)] hover:underline font-bold text-xs cursor-pointer"
+                  className="hidden sm:inline-flex items-center gap-1 text-[var(--color-cyan-light,#8fc3dc)] hover:underline font-bold text-xs cursor-pointer"
                 >
                   <span>{announcement.linkText}</span>
                   <ArrowLeft className="w-3 h-3" />
@@ -91,11 +91,12 @@ export const Navbar: React.FC<NavbarProps> = ({
               return (
                 <button
                   key={item.id}
+                  aria-current={isActive ? 'page' : undefined}
                   onClick={() => onTabChange(item.id)}
                   className={`relative py-2 text-base transition-all duration-200 cursor-pointer ${
                     isActive
-                      ? 'text-[var(--color-primary,#3F51B5)] font-bold'
-                      : 'text-slate-600 hover:text-[var(--color-primary,#3F51B5)]'
+                      ? 'text-[var(--color-primary,#2f6f8f)] font-bold'
+                      : 'text-slate-600 hover:text-[var(--color-primary,#2f6f8f)]'
                   }`}
                 >
                   <span className="font-brand text-sm tracking-wide hidden lg:inline mr-1 opacity-70">
@@ -105,7 +106,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     ({item.label})
                   </span>
                   {isActive && (
-                    <span className="absolute bottom-0 right-0 left-0 h-0.5 bg-[var(--color-primary,#3F51B5)] rounded-full animate-fade-in" />
+                    <span className="absolute bottom-0 right-0 left-0 h-0.5 bg-[var(--color-primary,#2f6f8f)] rounded-full animate-fade-in" />
                   )}
                 </button>
               );
@@ -116,13 +117,13 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div className="hidden sm:flex items-center gap-3.5">
             {/* Authenticated Admin quick portal badge */}
             {isAdminAuthenticated && (
-              <div className="flex items-center gap-1 bg-[#212121] text-[var(--color-cyan,#0BCCEC)] pl-2 pr-3 py-1.5 rounded-full border border-[var(--color-cyan,#0BCCEC)]/40 shadow-xs text-xs font-bold animate-fade-in">
+              <div className="flex items-center gap-1 bg-[#1e2a32] text-[var(--color-cyan,#3a7ca5)] pl-2 pr-3 py-1.5 rounded-full border border-[var(--color-cyan,#3a7ca5)]/40 shadow-xs text-xs font-bold animate-fade-in">
                 <button
                   onClick={() => onTabChange('admin')}
                   className="flex items-center gap-1.5 hover:text-white cursor-pointer"
                   title="ورود به پنل مدیریت"
                 >
-                  <Shield className="w-3.5 h-3.5 text-[var(--color-cyan,#0BCCEC)]" />
+                  <Shield className="w-3.5 h-3.5 text-[var(--color-cyan,#3a7ca5)]" />
                   <span>مدیر سیستم فعال</span>
                 </button>
                 <button
@@ -140,7 +141,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             <button
               onClick={onOpenSearch}
-              className="p-2.5 text-slate-600 hover:text-[var(--color-primary,#3F51B5)] hover:bg-slate-100 rounded-full transition-colors cursor-pointer"
+              className="p-2.5 text-slate-600 hover:text-[var(--color-primary,#2f6f8f)] hover:bg-slate-100 rounded-full transition-colors cursor-pointer"
               title="جستجوی سریع محصولات"
             >
               <Search className="w-5 h-5" />
@@ -148,7 +149,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             <button
               onClick={onOpenEnquire}
-              style={{ backgroundColor: brandConfig?.colors?.primary || '#3F51B5' }}
+              style={{ backgroundColor: brandConfig?.colors?.primary || '#2f6f8f' }}
               className="px-6 py-2.5 hover:opacity-90 text-white rounded-xl text-sm font-semibold font-sans-brand tracking-wide transition-all shadow-sm hover:shadow active:scale-98 flex items-center gap-2 cursor-pointer"
             >
               <span className="font-brand font-semibold">Enquire Now</span>
@@ -161,7 +162,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             {isAdminAuthenticated && (
               <button
                 onClick={() => onTabChange('admin')}
-                className={`p-2 rounded-lg ${currentTab === 'admin' ? 'bg-[#212121] text-[var(--color-cyan,#0BCCEC)]' : 'text-[var(--color-primary,#3F51B5)] bg-indigo-50'}`}
+                className={`p-2 rounded-lg ${currentTab === 'admin' ? 'bg-[#1e2a32] text-[var(--color-cyan,#3a7ca5)]' : 'text-[var(--color-primary,#2f6f8f)] bg-[var(--color-surface-muted,#eff5f8)]'}`}
                 title="پنل مدیریت فعال"
               >
                 <Shield className="w-4 h-4" />
@@ -169,13 +170,15 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
             <button
               onClick={onOpenSearch}
-              className="p-2 text-slate-600 hover:text-[var(--color-primary,#3F51B5)] rounded-lg"
+              className="p-2 text-slate-600 hover:text-[var(--color-primary,#2f6f8f)] rounded-lg"
             >
               <Search className="w-5 h-5" />
             </button>
             <button
+              aria-expanded={mobileMenuOpen}
+              aria-label="منوی اصلی"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 text-slate-800 hover:text-[var(--color-primary,#3F51B5)] rounded-lg"
+              className="p-2 text-slate-800 hover:text-[var(--color-primary,#2f6f8f)] rounded-lg"
             >
               {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>
@@ -198,7 +201,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   }}
                   className={`flex items-center justify-between px-4 py-3 rounded-xl text-base font-semibold text-right transition-colors ${
                     isActive
-                      ? 'bg-indigo-50 text-[var(--color-primary,#3F51B5)] font-bold'
+                      ? 'bg-[var(--color-surface-muted,#eff5f8)] text-[var(--color-primary,#2f6f8f)] font-bold'
                       : 'text-slate-700 hover:bg-slate-50'
                   }`}
                 >
@@ -216,12 +219,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }}
                 className={`flex items-center justify-between px-4 py-3 rounded-xl text-base font-semibold text-right transition-colors ${
                   currentTab === 'admin'
-                    ? 'bg-[#212121] text-[var(--color-cyan,#0BCCEC)] font-bold'
-                    : 'text-[var(--color-primary,#3F51B5)] bg-indigo-50'
+                    ? 'bg-[#1e2a32] text-[var(--color-cyan,#3a7ca5)] font-bold'
+                    : 'text-[var(--color-primary,#2f6f8f)] bg-[var(--color-surface-muted,#eff5f8)]'
                 }`}
               >
                 <span className="flex items-center gap-2">
-                  <Shield className="w-4 h-4 text-[var(--color-cyan,#0BCCEC)]" />
+                  <Shield className="w-4 h-4 text-[var(--color-cyan,#3a7ca5)]" />
                   <span>پنل مدیریت (ادمین)</span>
                 </span>
                 <span className="text-xs font-mono text-slate-400">Active</span>
@@ -235,7 +238,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 onOpenEnquire();
                 setMobileMenuOpen(false);
               }}
-              style={{ backgroundColor: brandConfig?.colors?.primary || '#3F51B5' }}
+              style={{ backgroundColor: brandConfig?.colors?.primary || '#2f6f8f' }}
               className="w-full py-3 hover:opacity-90 text-white rounded-xl text-center font-bold text-sm shadow-md cursor-pointer"
             >
               Enquire Now (ثبت استعلام و سفارش)

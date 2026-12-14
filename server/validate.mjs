@@ -95,6 +95,14 @@ export function sanitizeProduct(p) {
             : [],
         }))
       : [],
+    slug: /^[a-z0-9-]{1,80}$/.test(p.slug || '') ? p.slug : undefined,
+    gallery: Array.isArray(p.gallery) ? p.gallery.slice(0, 12).map(u => safeImageUrl(u, '')).filter(Boolean) : [],
+    tags: strList(p.tags, 20, 60),
+    featured: p.featured === true,
+    sortOrder: Number.isFinite(Number(p.sortOrder)) ? Math.floor(num(p.sortOrder, -10000, 10000)) : undefined,
+    specTable: Array.isArray(p.specTable) ? p.specTable.slice(0, 40).map(r => ({ label: str(r?.label, 120), value: str(r?.value, 300) })).filter(r => r.label || r.value) : [],
+    seoTitle: str(p.seoTitle, 200),
+    seoDescription: str(p.seoDescription, 400),
     videoSteps: Array.isArray(p.videoSteps)
       ? p.videoSteps.slice(0, 50).map(s => ({
           time: str(s?.time, 20),
@@ -141,6 +149,31 @@ export function sanitizeBrand(b) {
     storyHeading: str(b.storyHeading, 300),
     storyText: str(b.storyText, 5000),
     storyImage: safeImageUrl(b.storyImage, ''),
+    homeSections: Array.isArray(b.homeSections) ? b.homeSections.slice(0, 12).map(s => ({
+      id: str(s?.id, 40), type: pick(s?.type, ['hero','featured','categories','story','certificates','testimonials','faq','cta'], 'story'),
+      enabled: s?.enabled !== false, title: str(s?.title, 200), subtitle: str(s?.subtitle, 400), body: str(s?.body, 3000),
+      image: s?.image ? safeImageUrl(s.image, '') : '',
+    })).filter(s => s.id) : undefined,
+    certificates: Array.isArray(b.certificates) ? b.certificates.slice(0, 30).map(c => ({
+      id: str(c?.id, 40) || Math.random().toString(36).slice(2, 9), title: str(c?.title, 200), issuer: str(c?.issuer, 200),
+      year: str(c?.year, 20), image: c?.image ? safeImageUrl(c.image, '') : '', description: str(c?.description, 1000),
+    })).filter(c => c.title) : undefined,
+    partners: Array.isArray(b.partners) ? b.partners.slice(0, 30).map(x => ({
+      id: str(x?.id, 40) || Math.random().toString(36).slice(2, 9), name: str(x?.name, 160), logo: x?.logo ? safeImageUrl(x.logo, '') : '',
+    })).filter(x => x.name) : undefined,
+    testimonials: Array.isArray(b.testimonials) ? b.testimonials.slice(0, 30).map(x => ({
+      id: str(x?.id, 40) || Math.random().toString(36).slice(2, 9), name: str(x?.name, 120), role: str(x?.role, 160), text: str(x?.text, 1500),
+    })).filter(x => x.text) : undefined,
+    faqs: Array.isArray(b.faqs) ? b.faqs.slice(0, 30).map(x => ({ question: str(x?.question, 300), answer: str(x?.answer, 2000) })).filter(x => x.question && x.answer) : undefined,
+    about: b.about && typeof b.about === 'object' ? {
+      heading: str(b.about.heading, 300), intro: str(b.about.intro, 4000), mission: str(b.about.mission, 2000),
+      vision: str(b.about.vision, 2000), image: b.about.image ? safeImageUrl(b.about.image, '') : '',
+      values: Array.isArray(b.about.values) ? b.about.values.slice(0, 12).map(v => ({ title: str(v?.title, 120), text: str(v?.text, 800) })).filter(v => v.title) : [],
+      stats: Array.isArray(b.about.stats) ? b.about.stats.slice(0, 8).map(v => ({ value: str(v?.value, 40), label: str(v?.label, 120) })).filter(v => v.value) : [],
+    } : undefined,
+    categorySeo: b.categorySeo && typeof b.categorySeo === 'object' && !Array.isArray(b.categorySeo)
+      ? Object.fromEntries(Object.entries(b.categorySeo).slice(0, 30).map(([k, v]) => [String(k).slice(0, 100), { title: str(v?.title, 200), description: str(v?.description, 400) }]))
+      : undefined,
     announcement: {
       enabled: a.enabled === true,
       text: str(a.text, 500),
