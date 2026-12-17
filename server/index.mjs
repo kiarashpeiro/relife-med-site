@@ -1,8 +1,9 @@
 import express from 'express';
+import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { load, save, hashPassword, verifyPassword, passwordWeakness, audit, describeHash } from './db.mjs';
+import { load, save, hashPassword, verifyPassword, passwordWeakness, audit, describeHash, DATA_DIR } from './db.mjs';
 import { sanitizeProduct, sanitizeBrand, IMAGE_HOSTS } from './validate.mjs';
 import { mountSeo } from './seo.mjs';
 import {
@@ -250,6 +251,54 @@ api.put('/admin/brand', requireAdmin, (req, res) => {
   db.brandConfig = brand;
   save();
   res.json({ ok: true, brandConfig: brand });
+});
+
+// Catalogue PDF upload: admins upload a real PDF file from their device.
+// Files live in DATA_DIR/catalogs (persistent, survives releases) and are served
+// same-origin at /api/catalog-pdf/<name>, so products store only a site-relative URL.
+const CATALOG_DIR = path.join(DATA_DIR, 'catalogs');
+const CATALOG_NAME_RE = /^catalog-[a-f0-9]{24}\.pdf$/;
+const CATALOG_MAX_BYTES = 20 * 1024 * 1024; // keep below nginx client_max_body_size (25m)
+const catalogPdfBody = express.raw({ type: 'application/pdf', limit: '20mb' });
+
+api.post('/admin/catalog-pdf', requireAdmin, catalogPdfBody, (req, res) => {
+  const buf = req.body;
+  if (!Buffer.isBuffer(buf) || buf.length < 5 || buf.length > CATALOG_MAX_BYTES) {
+    return res.status(400).json({ error: 'invalid_pdf' });
+  }
+  // Every real PDF starts with the "%PDF-" signature
+  if (buf.subarray(0, 5).toString('latin1') !== '%PDF-') {
+    return res.status(400).json({ error: 'invalid_pdf' });
+  }
+  fs.mkdirSync(CATALOG_DIR, { recursive: true, mode: 0o700 });
+  const name = `catalog-${crypto.randomBytes(12).toString('hex')}.pdf`;
+  fs.writeFileSync(path.join(CATALOG_DIR, name), buf, { mode: 0o600 });
+  audit('catalog_pdf_uploaded', `Catalog PDF uploaded (${Math.ceil(buf.length / 1024)} KB)`, { ip: req.ip });
+  res.status(201).json({ ok: true, url: `/api/catalog-pdf/${name}`, size: buf.length });
+});
+
+api.get('/catalog-pdf/:name', (req, res) => {
+  const name = req.params.name;
+  if (!CATALOG_NAME_RE.test(name)) return res.status(404).json({ error: 'not_found' });
+  const file = path.join(CATALOG_DIR, name);
+  if (!fs.existsSync(file)) return res.status(404).json({ error: 'not_found' });
+  // Only this site may embed the PDF (iframe preview / catalogue modal)
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Content-Security-Policy', "frame-ancestors 'self'");
+  res.sendFile(
+    file,
+    {
+      dotfiles: 'deny',
+      headers: {
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': 'inline',
+        'Cache-Control': 'public, max-age=86400',
+      },
+    },
+    (err) => {
+      if (err && !res.headersSent) res.status(404).json({ error: 'not_found' });
+    }
+  );
 });
 
 api.get('/admin/audit-log', requireAdmin, (_req, res) => {

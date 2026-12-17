@@ -3,7 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
-const DATA_DIR = process.env.DATA_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), 'data');
+export const DATA_DIR = process.env.DATA_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 
 const EMPTY = { adminPasswordHash: null, products: null, brandConfig: null, inquiries: [], auditLog: [] };

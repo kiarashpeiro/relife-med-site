@@ -35,7 +35,7 @@ export interface Product {
   stockStatus: StockStatus;
   discountPercent?: number;
   videoUrl?: string; // Direct MP4 or Aparat/YouTube embed URL
-  catalogPdfUrl?: string; // Direct downloadable PDF catalog URL
+  catalogPdfUrl?: string; // PDF catalog file uploaded to this server (/api/catalog-pdf/...) or legacy external URL
   specs: ProductSpec;
   pdfPages: {
     title: string;
